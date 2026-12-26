@@ -2066,18 +2066,37 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
           return;
         } else {
           if (!Array.isArray(room.books)) room.books = [];
+          const roomCode = room.floor || "";
+          const bookName = title;
           room.books.push({
             id: `bk-${Date.now()}`,
-            title,
+            title: bookName,
             url,
             description,
             color: selectedBookColor
           });
+          saveState();
+          renderRoomInterior(room);
+          closeBookModal();
+          showToast("已新增書本至本機書櫃");
+          const syncUrl = getGasSyncUrl();
+          if (syncUrl && bookName) {
+            console.log("[Mind.HQ Sync] create_book sent:", roomCode, bookName);
+            fetch(syncUrl, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({
+                action: "create_book",
+                code: roomCode,
+                name: bookName
+              })
+            })
+              .then((res) => res.json())
+              .then((data) => console.log("[Mind.HQ Sync] create_book response:", data))
+              .catch((err) => console.warn("[Mind.HQ Sync] create_book error:", err));
+          }
+          return;
         }
-        saveState();
-        renderRoomInterior(room);
-        closeBookModal();
-        showToast("已新增書本至本機書櫃");
       });
     }
 
