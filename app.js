@@ -1210,6 +1210,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     }
     setRoomViewMode("room");
     resetFileForm();
+    hideFileFormView();
     renderDrawerContent();
     renderQuickDock();
     document.getElementById("drawerBackdrop").hidden = false;
@@ -1313,6 +1314,20 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     });
   }
 
+  function showFileFormView() {
+    const savedSec = document.getElementById("savedFilesSection");
+    const formSec = document.getElementById("addFormSection");
+    if (savedSec) savedSec.hidden = true;
+    if (formSec) formSec.hidden = false;
+  }
+
+  function hideFileFormView() {
+    const savedSec = document.getElementById("savedFilesSection");
+    const formSec = document.getElementById("addFormSection");
+    if (formSec) formSec.hidden = true;
+    if (savedSec) savedSec.hidden = false;
+  }
+
   function startEditFile(file) {
     document.getElementById("editFileId").value = file.id;
     document.getElementById("fileTitleInput").value = file.title || "";
@@ -1324,6 +1339,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     document.getElementById("formModeTitle").textContent = "編輯紀錄";
     document.getElementById("saveBtnLabel").textContent = "更新紀錄";
     document.getElementById("cancelEditBtn").hidden = false;
+    showFileFormView();
     document.getElementById("fileTitleInput").focus();
   }
 
@@ -1380,6 +1396,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
 
     saveState();
     resetFileForm();
+    hideFileFormView();
     renderVilla();
     renderDrawerContent();
   }
@@ -1689,7 +1706,25 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     document.getElementById("closeDrawerBtn").addEventListener("click", closeDrawer);
     document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);
     document.getElementById("fileForm").addEventListener("submit", handleFileFormSubmit);
-    document.getElementById("cancelEditBtn").addEventListener("click", resetFileForm);
+    document.getElementById("cancelEditBtn").addEventListener("click", () => {
+      resetFileForm();
+      hideFileFormView();
+    });
+    const openAddRecordBtn = document.getElementById("openAddRecordBtn");
+    if (openAddRecordBtn) {
+      openAddRecordBtn.addEventListener("click", () => {
+        resetFileForm();
+        showFileFormView();
+        document.getElementById("fileTitleInput").focus();
+      });
+    }
+    const closeAddFormBtn = document.getElementById("closeAddFormBtn");
+    if (closeAddFormBtn) {
+      closeAddFormBtn.addEventListener("click", () => {
+        resetFileForm();
+        hideFileFormView();
+      });
+    }
 
     // Export / Import / Seed
     document.getElementById("exportJsonBtn").addEventListener("click", exportJson);

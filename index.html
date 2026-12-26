@@ -253,18 +253,24 @@
           <p class="latest-update-text" id="drawerLatestSummary">此資料夾目前尚未有紀錄。</p>
         </section>
 
-        <section class="drawer-section">
+        <section class="drawer-section" id="savedFilesSection">
           <div class="section-head">
             <div class="section-eyebrow"><span>已儲存文件清單 (Saved Files)</span></div>
-            <span class="count-badge" id="drawerFileCount">0</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="count-badge" id="drawerFileCount">0</span>
+              <button type="button" class="primary-btn" id="openAddRecordBtn" style="padding:5px 11px;font-size:12px;border-radius:999px;white-space:nowrap;">＋ 新增紀錄</button>
+            </div>
           </div>
           <div class="files-list" id="drawerFilesList"></div>
         </section>
 
-        <section class="drawer-section add-form-section">
+        <section class="drawer-section add-form-section" id="addFormSection" hidden>
           <div class="section-head">
             <div class="section-eyebrow"><span id="formModeTitle">快速新增紀錄</span></div>
-            <button type="button" class="text-btn" id="cancelEditBtn" hidden>取消編輯</button>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" class="text-btn" id="cancelEditBtn" hidden>取消編輯</button>
+              <button type="button" class="text-btn" id="closeAddFormBtn" aria-label="返回清單">✕ 返回清單</button>
+            </div>
           </div>
           <form id="fileForm" class="quick-form">
             <input type="hidden" id="editFileId" />
@@ -666,7 +672,7 @@
   <!-- Minimal Toast Notification -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=20261226zm"></script>
+  <script type="module" src="app.js?v=20261226zn"></script>
   <script type="module">
     import { createVilla3D } from "./villa3d.js?v=20261226zl";
 
