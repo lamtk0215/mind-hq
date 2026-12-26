@@ -4285,31 +4285,31 @@ body[data-theme="night"] .aurora-overlay {
 
 .aurora-ribbon {
   position: absolute;
-  top: -10%;
+  top: -12%;
   left: -25%;
   width: 150%;
-  height: 60%;
+  height: 55%;
   border-radius: 50%;
-  filter: blur(36px);
-  opacity: 0.58;
+  filter: blur(52px);
+  opacity: 0.24;
   transform: rotate(-6deg);
   will-change: transform, opacity;
 }
 
 .aurora-ribbon.ar-1 {
-  background: radial-gradient(ellipse at 30% 45%, rgba(52, 211, 153, 0.72), rgba(45, 212, 191, 0.42) 42%, transparent 72%);
+  background: radial-gradient(ellipse at 35% 50%, rgba(56, 189, 178, 0.55), rgba(16, 185, 129, 0.22) 45%, transparent 72%);
   animation: auroraDrift1 22s ease-in-out infinite alternate;
 }
 
 .aurora-ribbon.ar-2 {
-  top: -4%;
-  background: radial-gradient(ellipse at 70% 42%, rgba(167, 139, 250, 0.62), rgba(99, 102, 241, 0.34) 48%, transparent 74%);
+  top: -6%;
+  background: radial-gradient(ellipse at 65% 45%, rgba(139, 92, 246, 0.42), rgba(79, 70, 229, 0.2) 50%, transparent 75%);
   animation: auroraDrift2 28s ease-in-out infinite alternate;
 }
 
 .aurora-ribbon.ar-3 {
-  top: 4%;
-  background: radial-gradient(ellipse at 50% 55%, rgba(45, 212, 191, 0.52), rgba(16, 185, 129, 0.28) 50%, transparent 76%);
+  top: 2%;
+  background: radial-gradient(ellipse at 50% 60%, rgba(45, 212, 191, 0.32), rgba(99, 102, 241, 0.14) 55%, transparent 78%);
   animation: auroraDrift1 32s ease-in-out infinite alternate-reverse;
 }
 
