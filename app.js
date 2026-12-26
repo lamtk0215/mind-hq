@@ -1728,15 +1728,180 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
 
     // Inline Room Rename (01-09) + Google Apps Script Sync URL (Local-First)
     const GAS_SYNC_URL_KEY = "mindhq_gas_sync_url";
+    const GAS_LAST_STATUS_KEY = "mindhq_gas_last_status";
     const getGasSyncUrl = () => (localStorage.getItem(GAS_SYNC_URL_KEY) || "").trim();
 
     const gasSyncInput = document.getElementById("gasSyncUrlInput");
+    const gasTestConnBtn = document.getElementById("gasTestConnBtn");
+    const gasSyncDot = document.getElementById("gasSyncDot");
+    const gasSyncText = document.getElementById("gasSyncText");
+
+    function setGasStatus(kind, text, persist = false) {
+      if (gasSyncDot) {
+        gasSyncDot.className = `gas-dot is-${kind}`;
+      }
+      if (gasSyncText) {
+        gasSyncText.textContent = text;
+      }
+      if (persist) {
+        try {
+          localStorage.setItem(GAS_LAST_STATUS_KEY, JSON.stringify({ kind, text }));
+        } catch (_e) {}
+      }
+    }
+
+    function restoreGasStatus() {
+      if (!getGasSyncUrl()) {
+        setGasStatus("idle", "尚未設定", false);
+        return;
+      }
+      try {
+        const raw = localStorage.getItem(GAS_LAST_STATUS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.kind && parsed.text) {
+            setGasStatus(parsed.kind, parsed.text, false);
+            return;
+          }
+        }
+      } catch (_e) {}
+      setGasStatus("idle", "已儲存網址（未測試）", false);
+    }
+
+    function formatTimeHHMM() {
+      const now = new Date();
+      return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    }
+
+    function mergeGasPayload(data) {
+      let changed = false;
+      let roomsCount = 0;
+      let memosCount = 0;
+      if (Array.isArray(data.rooms)) {
+        roomsCount = data.rooms.length;
+        data.rooms.forEach((remote) => {
+          if (!remote || !remote.code || !remote.name) return;
+          const code = String(remote.code).trim().slice(0, 2);
+          const room = state.rooms.find((r) => r.floor === code);
+          if (room && room.name !== remote.name) {
+            room.name = String(remote.name).trim();
+            room.code = `${room.floor} | ${room.name}`;
+            changed = true;
+          }
+        });
+      }
+      if (Array.isArray(data.memos)) {
+        memosCount = data.memos.length;
+        data.memos.forEach((m) => {
+          if (!m || !m.roomCode || !m.title) return;
+          const room = state.rooms.find((r) => r.floor === String(m.roomCode).trim().slice(0, 2));
+          if (room && !room.files.some((f) => f.id === m.id || f.title === m.title)) {
+            room.files.unshift({
+              id: m.id || `gas-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              title: String(m.title),
+              type: m.type || "Note",
+              date: m.date || todayDateStr(),
+              url: m.url || "",
+              summary: m.summary || "",
+              tags: Array.isArray(m.tags) ? m.tags : []
+            });
+            changed = true;
+          }
+        });
+      }
+      if (Array.isArray(data.logbook)) {
+        if (!Array.isArray(state.focusLogbook)) state.focusLogbook = [];
+        data.logbook.forEach((entry) => {
+          if (!entry || !entry.id) return;
+          if (!state.focusLogbook.some((x) => x.id === entry.id)) {
+            state.focusLogbook.push(entry);
+            changed = true;
+          }
+        });
+      }
+      if (changed) {
+        saveState();
+        renderVilla();
+        if (activeRoomId) renderDrawerContent();
+      }
+      return { roomsCount, memosCount };
+    }
+
+    async function testGasConnection({ fromInput = false, silent = false } = {}) {
+      if (fromInput && gasSyncInput) {
+        const val = gasSyncInput.value.trim();
+        if (val) localStorage.setItem(GAS_SYNC_URL_KEY, val);
+        else {
+          localStorage.removeItem(GAS_SYNC_URL_KEY);
+          localStorage.removeItem(GAS_LAST_STATUS_KEY);
+        }
+      }
+      const syncUrl = getGasSyncUrl();
+      if (!syncUrl) {
+        setGasStatus("idle", "尚未設定", false);
+        return;
+      }
+      try {
+        const u = new URL(syncUrl);
+        if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("invalid");
+      } catch (_e) {
+        setGasStatus("error", "連線失敗：網址格式無效", true);
+        return;
+      }
+
+      if (!silent) setGasStatus("testing", "測試連線中...", false);
+      if (gasTestConnBtn && !silent) gasTestConnBtn.disabled = true;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      try {
+        const res = await fetch(syncUrl, { method: "GET", signal: controller.signal });
+        if (!res.ok) {
+          setGasStatus("error", `連線失敗：HTTP ${res.status}`, true);
+          return;
+        }
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (_e) {
+          setGasStatus("error", "連線失敗：回應非 JSON 格式", true);
+          return;
+        }
+        if (!data || data.ok !== true) {
+          const reason = (data && data.error) ? String(data.error).slice(0, 40) : "ok 非 true";
+          setGasStatus("error", `連線失敗：${reason}`, true);
+          return;
+        }
+        const { roomsCount, memosCount } = mergeGasPayload(data);
+        const counts = [];
+        if (Array.isArray(data.rooms)) counts.push(`${roomsCount} 房`);
+        if (Array.isArray(data.memos)) counts.push(`${memosCount} 筆記`);
+        const suffix = counts.length ? `（${counts.join(" · ")}）` : "";
+        setGasStatus("ok", `已連線 · 最後同步 ${formatTimeHHMM()}${suffix}`, true);
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          setGasStatus("error", "連線失敗：請求逾時 (10s)", true);
+        } else {
+          setGasStatus("error", "連線失敗：網路或 CORS 錯誤", true);
+        }
+      } finally {
+        clearTimeout(timeoutId);
+        if (gasTestConnBtn && !silent) gasTestConnBtn.disabled = false;
+      }
+    }
+
     if (gasSyncInput) {
       gasSyncInput.value = getGasSyncUrl();
       const saveGasUrl = () => {
         const val = gasSyncInput.value.trim();
-        if (val) localStorage.setItem(GAS_SYNC_URL_KEY, val);
-        else localStorage.removeItem(GAS_SYNC_URL_KEY);
+        if (val) {
+          localStorage.setItem(GAS_SYNC_URL_KEY, val);
+        } else {
+          localStorage.removeItem(GAS_SYNC_URL_KEY);
+          localStorage.removeItem(GAS_LAST_STATUS_KEY);
+          setGasStatus("idle", "尚未設定", false);
+        }
       };
       gasSyncInput.addEventListener("change", () => {
         saveGasUrl();
@@ -1745,65 +1910,31 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       gasSyncInput.addEventListener("blur", saveGasUrl);
     }
 
-    async function syncFromGasOnLoad() {
-      const syncUrl = getGasSyncUrl();
-      if (!syncUrl) return;
-      try {
-        const res = await fetch(syncUrl, { method: "GET" });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!data || typeof data !== "object") return;
-        let changed = false;
-        if (Array.isArray(data.rooms)) {
-          data.rooms.forEach((remote) => {
-            if (!remote || !remote.code || !remote.name) return;
-            const code = String(remote.code).trim().slice(0, 2);
-            const room = state.rooms.find((r) => r.floor === code);
-            if (room && room.name !== remote.name) {
-              room.name = String(remote.name).trim();
-              room.code = `${room.floor} | ${room.name}`;
-              changed = true;
-            }
-          });
-        }
-        if (Array.isArray(data.memos)) {
-          data.memos.forEach((m) => {
-            if (!m || !m.roomCode || !m.title) return;
-            const room = state.rooms.find((r) => r.floor === String(m.roomCode).trim().slice(0, 2));
-            if (room && !room.files.some((f) => f.id === m.id || f.title === m.title)) {
-              room.files.unshift({
-                id: m.id || `gas-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                title: String(m.title),
-                type: m.type || "Note",
-                date: m.date || todayDateStr(),
-                url: m.url || "",
-                summary: m.summary || "",
-                tags: Array.isArray(m.tags) ? m.tags : []
-              });
-              changed = true;
-            }
-          });
-        }
-        if (Array.isArray(data.logbook)) {
-          if (!Array.isArray(state.focusLogbook)) state.focusLogbook = [];
-          data.logbook.forEach((entry) => {
-            if (!entry || !entry.id) return;
-            if (!state.focusLogbook.some((x) => x.id === entry.id)) {
-              state.focusLogbook.push(entry);
-              changed = true;
-            }
-          });
-        }
-        if (changed) {
-          saveState();
-          renderVilla();
-          if (activeRoomId) renderDrawerContent();
-        }
-      } catch (_err) {
-        // Offline / CORS fallback: keep localStorage state intact
-      }
+    if (gasTestConnBtn) {
+      gasTestConnBtn.addEventListener("click", () => {
+        testGasConnection({ fromInput: true, silent: false });
+      });
     }
-    syncFromGasOnLoad();
+
+    const toggleSettingsBtnEl = document.getElementById("toggleSettingsBtn");
+    const settingsPopoverEl = document.getElementById("settingsPopover");
+    if (toggleSettingsBtnEl && settingsPopoverEl) {
+      toggleSettingsBtnEl.addEventListener("click", () => {
+        setTimeout(() => {
+          if (!settingsPopoverEl.hidden) {
+            restoreGasStatus();
+            if (getGasSyncUrl()) {
+              testGasConnection({ fromInput: false, silent: true });
+            }
+          }
+        }, 0);
+      });
+    }
+
+    restoreGasStatus();
+    if (getGasSyncUrl()) {
+      testGasConnection({ fromInput: false, silent: true });
+    }
 
     function startInlineRenameRoom() {
       const room = state.rooms.find((r) => r.id === activeRoomId);
