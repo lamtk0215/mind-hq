@@ -2035,10 +2035,35 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         const description = document.getElementById("bookDescInput").value.trim();
         if (!title) return;
         if (book) {
-          book.title = title;
+          const oldName = (book.title || "").trim();
+          const newName = title;
+          const roomCode = room.floor || "";
+          book.title = newName;
           book.url = url;
           book.description = description;
           book.color = selectedBookColor;
+          saveState();
+          renderRoomInterior(room);
+          closeBookModal();
+          showToast("已更新書本設定（localStorage）");
+          const syncUrl = getGasSyncUrl();
+          if (syncUrl && oldName && newName && oldName !== newName) {
+            console.log("[Mind.HQ Sync] rename_book sent:", roomCode, oldName, "->", newName);
+            fetch(syncUrl, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({
+                action: "rename_book",
+                code: roomCode,
+                oldName,
+                newName
+              })
+            })
+              .then((res) => res.json())
+              .then((data) => console.log("[Mind.HQ Sync] rename_book response:", data))
+              .catch((err) => console.warn("[Mind.HQ Sync] rename_book error:", err));
+          }
+          return;
         } else {
           if (!Array.isArray(room.books)) room.books = [];
           room.books.push({
@@ -2052,7 +2077,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         saveState();
         renderRoomInterior(room);
         closeBookModal();
-        showToast(book ? "已更新書本設定（localStorage）" : "已新增書本至本機書櫃");
+        showToast("已新增書本至本機書櫃");
       });
     }
 
