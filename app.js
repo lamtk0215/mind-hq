@@ -1236,7 +1236,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     if (!room) return;
 
     document.getElementById("drawerAvatar").innerHTML = EXPERT_SVGS[room.svgKey] || "";
-    document.getElementById("drawerCode").textContent = `${room.floor} · ${room.code}`;
+    document.getElementById("drawerCode").textContent = room.floor;
     document.getElementById("drawerTitle").textContent = room.name;
     document.getElementById("drawerExpertName").textContent = `駐守專家：${room.expertName}`;
     const speakerEl = document.getElementById("dialogueSpeakerName");
