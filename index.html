@@ -604,6 +604,10 @@
       </div>
       <button type="submit" class="primary-btn" style="width:100%;">儲存至本機</button>
     </form>
+    <div id="fmLogbookSection" style="border-top:1px solid rgba(255,255,255,0.1);padding:12px 20px 18px;max-height:32dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;">
+      <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:rgba(255,255,255,0.55);margin-bottom:8px;">Logbook 歷史紀錄</div>
+      <div id="fmLogbookList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
   </div>
 
   <!-- 3.5F Penthouse: Bingo & 最終願景版 Modal -->
@@ -662,7 +666,7 @@
   <!-- Minimal Toast Notification -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=20261226zj"></script>
+  <script type="module" src="app.js?v=20261226zm"></script>
   <script type="module">
     import { createVilla3D } from "./villa3d.js?v=20261226zl";
 

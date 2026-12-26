@@ -2503,6 +2503,9 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     if (!state.focusMotto || typeof state.focusMotto !== "object") {
       state.focusMotto = { keyword: "", motto: "" };
     }
+    if (!Array.isArray(state.focusLogbook)) {
+      state.focusLogbook = [];
+    }
     if (!Array.isArray(state.fiveYearGoals)) {
       state.fiveYearGoals = [];
     }
@@ -2513,11 +2516,51 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     const fmForm = document.getElementById("focusMottoForm");
     const fmKey = document.getElementById("fmKeywordInput");
     const fmText = document.getElementById("fmMottoInput");
+    const fmLogList = document.getElementById("fmLogbookList");
+
+    const renderFocusLogbook = () => {
+      if (!fmLogList) return;
+      if (state.focusLogbook.length === 0) {
+        fmLogList.innerHTML = `<div style="font-size:12px;color:rgba(255,255,255,0.45);padding:4px 0;">暫無歷史紀錄，儲存後會自動保留於此。</div>`;
+        return;
+      }
+      fmLogList.innerHTML = "";
+      state.focusLogbook.forEach((entry) => {
+        const card = document.createElement("div");
+        card.style.cssText = "background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:9px 11px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;";
+        const body = document.createElement("div");
+        body.style.cssText = "min-width:0;flex:1;";
+        const meta = document.createElement("div");
+        meta.style.cssText = "font-size:11px;color:rgba(230,203,153,0.85);margin-bottom:3px;";
+        meta.textContent = entry.keyword ? `${entry.timestamp} · ${entry.keyword}` : entry.timestamp;
+        body.appendChild(meta);
+        if (entry.motto) {
+          const txt = document.createElement("div");
+          txt.style.cssText = "font-size:12.5px;color:rgba(255,255,255,0.88);line-height:1.45;word-break:break-word;white-space:pre-wrap;";
+          txt.textContent = entry.motto;
+          body.appendChild(txt);
+        }
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.setAttribute("aria-label", "刪除此紀錄");
+        delBtn.style.cssText = "background:transparent;border:none;color:rgba(255,255,255,0.45);cursor:pointer;padding:2px;flex-shrink:0;";
+        delBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
+        delBtn.addEventListener("click", () => {
+          state.focusLogbook = state.focusLogbook.filter((x) => x.id !== entry.id);
+          saveState();
+          renderFocusLogbook();
+        });
+        card.appendChild(body);
+        card.appendChild(delBtn);
+        fmLogList.appendChild(card);
+      });
+    };
 
     const openFocusMotto = () => {
       if (!fmModal) return;
       if (fmKey) fmKey.value = state.focusMotto.keyword || "";
       if (fmText) fmText.value = state.focusMotto.motto || "";
+      renderFocusLogbook();
       if (fmBackdrop) fmBackdrop.hidden = false;
       fmModal.hidden = false;
     };
@@ -2529,13 +2572,23 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     if (fmBackdrop) fmBackdrop.addEventListener("click", closeFocusMotto);
     if (fmForm) fmForm.addEventListener("submit", (e) => {
       e.preventDefault();
-      state.focusMotto = {
-        keyword: fmKey ? fmKey.value.trim() : "",
-        motto: fmText ? fmText.value.trim() : ""
-      };
+      const kw = fmKey ? fmKey.value.trim() : "";
+      const mt = fmText ? fmText.value.trim() : "";
+      state.focusMotto = { keyword: kw, motto: mt };
+      if (kw || mt) {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        const ts = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        state.focusLogbook.unshift({
+          id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: ts,
+          keyword: kw,
+          motto: mt
+        });
+      }
       saveState();
-      closeFocusMotto();
-      showToast("已儲存今日 Focus & Motto");
+      renderFocusLogbook();
+      showToast("已儲存並寫入 Logbook");
     });
 
     const fyModal = document.getElementById("fiveYearModal");
