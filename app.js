@@ -1726,6 +1726,137 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       });
     }
 
+    // Inline Room Rename (01-09) + Google Apps Script Sync URL (Local-First)
+    const GAS_SYNC_URL_KEY = "mindhq_gas_sync_url";
+    const getGasSyncUrl = () => (localStorage.getItem(GAS_SYNC_URL_KEY) || "").trim();
+
+    const gasSyncInput = document.getElementById("gasSyncUrlInput");
+    if (gasSyncInput) {
+      gasSyncInput.value = getGasSyncUrl();
+      const saveGasUrl = () => {
+        const val = gasSyncInput.value.trim();
+        if (val) localStorage.setItem(GAS_SYNC_URL_KEY, val);
+        else localStorage.removeItem(GAS_SYNC_URL_KEY);
+      };
+      gasSyncInput.addEventListener("change", () => {
+        saveGasUrl();
+        showToast(getGasSyncUrl() ? "已儲存 Sync URL 至本機" : "已清除 Sync URL");
+      });
+      gasSyncInput.addEventListener("blur", saveGasUrl);
+    }
+
+    async function syncFromGasOnLoad() {
+      const syncUrl = getGasSyncUrl();
+      if (!syncUrl) return;
+      try {
+        const res = await fetch(syncUrl, { method: "GET" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || typeof data !== "object") return;
+        let changed = false;
+        if (Array.isArray(data.rooms)) {
+          data.rooms.forEach((remote) => {
+            if (!remote || !remote.code || !remote.name) return;
+            const code = String(remote.code).trim().slice(0, 2);
+            const room = state.rooms.find((r) => r.floor === code);
+            if (room && room.name !== remote.name) {
+              room.name = String(remote.name).trim();
+              room.code = `${room.floor} | ${room.name}`;
+              changed = true;
+            }
+          });
+        }
+        if (Array.isArray(data.memos)) {
+          data.memos.forEach((m) => {
+            if (!m || !m.roomCode || !m.title) return;
+            const room = state.rooms.find((r) => r.floor === String(m.roomCode).trim().slice(0, 2));
+            if (room && !room.files.some((f) => f.id === m.id || f.title === m.title)) {
+              room.files.unshift({
+                id: m.id || `gas-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                title: String(m.title),
+                type: m.type || "Note",
+                date: m.date || todayDateStr(),
+                url: m.url || "",
+                summary: m.summary || "",
+                tags: Array.isArray(m.tags) ? m.tags : []
+              });
+              changed = true;
+            }
+          });
+        }
+        if (Array.isArray(data.logbook)) {
+          if (!Array.isArray(state.focusLogbook)) state.focusLogbook = [];
+          data.logbook.forEach((entry) => {
+            if (!entry || !entry.id) return;
+            if (!state.focusLogbook.some((x) => x.id === entry.id)) {
+              state.focusLogbook.push(entry);
+              changed = true;
+            }
+          });
+        }
+        if (changed) {
+          saveState();
+          renderVilla();
+          if (activeRoomId) renderDrawerContent();
+        }
+      } catch (_err) {
+        // Offline / CORS fallback: keep localStorage state intact
+      }
+    }
+    syncFromGasOnLoad();
+
+    function startInlineRenameRoom() {
+      const room = state.rooms.find((r) => r.id === activeRoomId);
+      const titleEl = document.getElementById("drawerTitle");
+      if (!room || !titleEl || titleEl.querySelector("input")) return;
+
+      const origName = room.name;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = origName;
+      input.style.cssText = "font:inherit;color:inherit;background:rgba(255,255,255,0.08);border:1px solid rgba(230,203,153,0.65);border-radius:6px;padding:1px 6px;width:min(220px,55vw);outline:none;";
+      titleEl.textContent = "";
+      titleEl.appendChild(input);
+      input.focus();
+      input.select();
+
+      let done = false;
+      const finish = (save) => {
+        if (done) return;
+        done = true;
+        const newName = input.value.trim();
+        if (save && newName && newName !== origName) {
+          room.name = newName;
+          room.code = `${room.floor} | ${newName}`;
+          saveState();
+          renderVilla();
+          titleEl.textContent = newName;
+          showToast(`已更新房間名稱為「${newName}」`);
+          const syncUrl = getGasSyncUrl();
+          if (syncUrl) {
+            fetch(syncUrl, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({ action: "rename_room", code: room.floor, name: newName })
+            }).catch(() => {});
+          }
+        } else {
+          titleEl.textContent = room.name;
+        }
+      };
+
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); finish(true); }
+        else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+      });
+      input.addEventListener("blur", () => finish(true));
+    }
+
+    const drawerTitleEl = document.getElementById("drawerTitle");
+    const editRoomNameBtn = document.getElementById("editRoomNameBtn");
+    if (drawerTitleEl) drawerTitleEl.addEventListener("click", startInlineRenameRoom);
+    if (editRoomNameBtn) editRoomNameBtn.addEventListener("click", startInlineRenameRoom);
+
     // Export / Import / Seed
     document.getElementById("exportJsonBtn").addEventListener("click", exportJson);
     const importInput = document.getElementById("importFileInput");
