@@ -2182,12 +2182,38 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     let calActiveCat = "monthly";
     const calTooltip = document.getElementById("calHoverTooltip");
 
+    const calRecurEl = document.getElementById("calEventRecur");
+    const calSubModal = document.getElementById("calEventSubModal");
+    const calSubBackdrop = document.getElementById("calEventSubBackdrop");
+    const calSubTitle = document.getElementById("calEventSubTitle");
+    const calDateEl = document.getElementById("calEventDate");
+
+    function defaultRecurForCat(cat) {
+      if (cat === "monthly") return "monthly";
+      if (cat === "yearly") return "yearly";
+      return "none";
+    }
+
+    function eventOccursOnDate(ev, targetKey) {
+      if (!ev || !ev.date) return false;
+      if (ev.date === targetKey) return true;
+      const recur = ev.recur || defaultRecurForCat(normalizeCalCat(ev.cat));
+      if (recur === "none") return false;
+      if (targetKey < ev.date) return false;
+      const [, em, ed] = ev.date.split("-");
+      const [, tm, td] = targetKey.split("-");
+      if (recur === "monthly") return ed === td;
+      if (recur === "yearly") return em === tm && ed === td;
+      return false;
+    }
+
     document.querySelectorAll(".cal-cat-pill").forEach((pill) => {
       pill.addEventListener("click", () => {
         calActiveCat = pill.dataset.calCat || "monthly";
         document.querySelectorAll(".cal-cat-pill").forEach((p) => {
           p.classList.toggle("active", p === pill);
         });
+        if (calRecurEl) calRecurEl.value = defaultRecurForCat(calActiveCat);
       });
     });
 
@@ -2235,8 +2261,13 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     }
 
     function exportMonthIcs() {
-      const prefix = `${calYear}-${pad2(calMonth + 1)}-`;
-      const monthEvents = (state.calendarEvents || []).filter((e) => (e.date || "").startsWith(prefix));
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const monthEvents = (state.calendarEvents || []).filter((e) => {
+        for (let d = 1; d <= daysInMonth; d++) {
+          if (eventOccursOnDate(e, makeDateKey(calYear, calMonth, d))) return true;
+        }
+        return false;
+      });
       if (monthEvents.length === 0) {
         showToast("本月未有可匯出的日程");
         return;
@@ -2244,19 +2275,28 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       const lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//Second Brain Glass Villa//Local-First Calendar//ZH"
+        "PRODID:-//Mind.HQ//Local-First Calendar//ZH"
       ];
       monthEvents.forEach((ev) => {
         const c = normalizeCalCat(ev.cat);
+        const recur = ev.recur || defaultRecurForCat(c);
         const dStart = ev.date.replace(/-/g, "");
-        const dt = new Date(ev.date + "T00:00:00");
-        dt.setDate(dt.getDate() + 1);
-        const dEnd = `${dt.getFullYear()}${pad2(dt.getMonth() + 1)}${pad2(dt.getDate())}`;
+        lines.push("BEGIN:VEVENT", `UID:${ev.id}@mindhq-local`);
+        if (ev.time && /^\d{2}:\d{2}$/.test(ev.time)) {
+          const [hh, mm] = ev.time.split(":").map(Number);
+          const dtStart = new Date(`${ev.date}T${ev.time}:00`);
+          const dtEnd = new Date(dtStart.getTime() + 60 * 60 * 1000);
+          const fmt = (d) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}T${pad2(d.getHours())}${pad2(d.getMinutes())}00`;
+          lines.push(`DTSTART:${fmt(dtStart)}`, `DTEND:${fmt(dtEnd)}`);
+        } else {
+          const dt = new Date(ev.date + "T00:00:00");
+          dt.setDate(dt.getDate() + 1);
+          const dEnd = `${dt.getFullYear()}${pad2(dt.getMonth() + 1)}${pad2(dt.getDate())}`;
+          lines.push(`DTSTART;VALUE=DATE:${dStart}`, `DTEND;VALUE=DATE:${dEnd}`);
+        }
+        if (recur === "monthly") lines.push("RRULE:FREQ=MONTHLY");
+        else if (recur === "yearly") lines.push("RRULE:FREQ=YEARLY");
         lines.push(
-          "BEGIN:VEVENT",
-          `UID:${ev.id}@virtual-villa-local`,
-          `DTSTART;VALUE=DATE:${dStart}`,
-          `DTEND;VALUE=DATE:${dEnd}`,
           `SUMMARY:[${CAL_CAT_LABEL[c]}] ${ev.title}`,
           `DESCRIPTION:${(ev.note || "").replace(/\n/g, "\\n")}`,
           "END:VEVENT"
@@ -2267,7 +2307,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `villa-calendar-${calYear}-${pad2(calMonth + 1)}.ics`;
+      a.download = `mindhq-calendar-${calYear}-${pad2(calMonth + 1)}.ics`;
       a.click();
       URL.revokeObjectURL(url);
       showToast(`已匯出 ${monthEvents.length} 筆本月日程 (.ics)`);
@@ -2295,7 +2335,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       }
       for (let d = 1; d <= daysInMonth; d++) {
         const key = makeDateKey(calYear, calMonth, d);
-        const dayEvs = events.filter((e) => e.date === key);
+        const dayEvs = events.filter((e) => eventOccursOnDate(e, key));
         const uniqueCats = [...new Set(dayEvs.map((e) => normalizeCalCat(e.cat)))];
         const primaryCat = uniqueCats[0] || "";
         const btn = document.createElement("button");
@@ -2323,7 +2363,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       }
 
       if (dayLabel) dayLabel.textContent = calSelectedDate;
-      const selEvs = events.filter((e) => e.date === calSelectedDate);
+      const selEvs = events.filter((e) => eventOccursOnDate(e, calSelectedDate));
       if (selEvs.length === 0) {
         listEl.innerHTML = `<div class="empty-files">當日暫無日程紀錄</div>`;
       } else {
@@ -2350,8 +2390,10 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         listEl.querySelectorAll(".cal-edit-btn").forEach((eb) => {
           eb.addEventListener("click", () => {
             const ev = (state.calendarEvents || []).find((e) => e.id === eb.dataset.calEdit);
-            if (!ev || !calAddForm) return;
+            if (!ev) return;
             editingCalEventId = ev.id;
+            if (calSubTitle) calSubTitle.textContent = "編輯日程";
+            if (calDateEl) calDateEl.value = ev.date || calSelectedDate;
             document.getElementById("calEventTitle").value = ev.title || "";
             const timeEl = document.getElementById("calEventTime");
             if (timeEl) timeEl.value = ev.time || "";
@@ -2360,7 +2402,9 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
             document.querySelectorAll(".cal-cat-pill").forEach((p) => {
               p.classList.toggle("active", p.dataset.calCat === calActiveCat);
             });
-            calAddForm.hidden = false;
+            if (calRecurEl) calRecurEl.value = ev.recur || defaultRecurForCat(calActiveCat);
+            if (calSubBackdrop) calSubBackdrop.hidden = false;
+            if (calSubModal) calSubModal.hidden = false;
             document.getElementById("calEventTitle").focus();
           });
         });
@@ -2376,20 +2420,37 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     }
 
     let editingCalEventId = null;
+    function closeCalSubModal() {
+      editingCalEventId = null;
+      if (calSubModal) calSubModal.hidden = true;
+      if (calSubBackdrop) calSubBackdrop.hidden = true;
+    }
+
     const calOpenAddBtn = document.getElementById("calOpenAddFormBtn");
-    if (calOpenAddBtn && calAddForm) {
+    if (calOpenAddBtn) {
       calOpenAddBtn.addEventListener("click", () => {
         editingCalEventId = null;
-        calAddForm.hidden = !calAddForm.hidden;
-        if (!calAddForm.hidden) {
-          document.getElementById("calEventTitle").value = "";
-          const timeEl = document.getElementById("calEventTime");
-          if (timeEl) timeEl.value = "";
-          document.getElementById("calEventNote").value = "";
-          document.getElementById("calEventTitle").focus();
-        }
+        if (calSubTitle) calSubTitle.textContent = "新增日程";
+        if (calDateEl) calDateEl.value = calSelectedDate;
+        document.getElementById("calEventTitle").value = "";
+        const timeEl = document.getElementById("calEventTime");
+        if (timeEl) timeEl.value = "";
+        document.getElementById("calEventNote").value = "";
+        calActiveCat = "monthly";
+        document.querySelectorAll(".cal-cat-pill").forEach((p) => {
+          p.classList.toggle("active", p.dataset.calCat === calActiveCat);
+        });
+        if (calRecurEl) calRecurEl.value = defaultRecurForCat(calActiveCat);
+        if (calSubBackdrop) calSubBackdrop.hidden = false;
+        if (calSubModal) calSubModal.hidden = false;
+        document.getElementById("calEventTitle").focus();
       });
     }
+    const closeCalSubBtn = document.getElementById("closeCalEventSubBtn");
+    const cancelCalSubBtn = document.getElementById("cancelCalEventSubBtn");
+    if (closeCalSubBtn) closeCalSubBtn.addEventListener("click", closeCalSubModal);
+    if (cancelCalSubBtn) cancelCalSubBtn.addEventListener("click", closeCalSubModal);
+    if (calSubBackdrop) calSubBackdrop.addEventListener("click", closeCalSubModal);
 
     function openCalendarModal() {
       if (!calModal || !calBackdrop) return;
@@ -2400,6 +2461,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
 
     function closeCalendarModal() {
       hideCalTooltip();
+      closeCalSubModal();
       if (calModal) calModal.hidden = true;
       if (calBackdrop) calBackdrop.hidden = true;
     }
@@ -2426,29 +2488,31 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     if (calAddForm) calAddForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const title = document.getElementById("calEventTitle").value.trim();
+      const date = (calDateEl && calDateEl.value) ? calDateEl.value : calSelectedDate;
       const timeEl = document.getElementById("calEventTime");
       const time = timeEl ? timeEl.value : "";
       const cat = calActiveCat || "monthly";
+      const recur = calRecurEl ? calRecurEl.value : defaultRecurForCat(cat);
       const note = document.getElementById("calEventNote").value.trim();
       if (!title) return;
       if (!Array.isArray(state.calendarEvents)) state.calendarEvents = [];
       if (editingCalEventId) {
         const target = state.calendarEvents.find((ev) => ev.id === editingCalEventId);
         if (target) {
+          target.date = date;
           target.title = title;
           target.time = time;
           target.cat = cat;
+          target.recur = recur;
           target.note = note;
         }
         editingCalEventId = null;
       } else {
-        state.calendarEvents.push({ id: `cal-${Date.now()}`, date: calSelectedDate, title, time, cat, note });
+        state.calendarEvents.push({ id: `cal-${Date.now()}`, date, title, time, cat, recur, note });
       }
+      calSelectedDate = date;
       saveState();
-      document.getElementById("calEventTitle").value = "";
-      if (timeEl) timeEl.value = "";
-      document.getElementById("calEventNote").value = "";
-      calAddForm.hidden = true;
+      closeCalSubModal();
       renderCalendar();
       showToast("已儲存日程至本機 localStorage");
     });
@@ -2911,17 +2975,20 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     };
     if (fmClose) fmClose.addEventListener("click", closeFocusMotto);
     if (fmBackdrop) fmBackdrop.addEventListener("click", closeFocusMotto);
-    if (fmForm) fmForm.addEventListener("submit", (e) => {
+    if (fmForm) fmForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const kw = fmKey ? fmKey.value.trim() : "";
       const mt = fmText ? fmText.value.trim() : "";
+      const submitBtn = document.getElementById("fmSubmitBtn");
       state.focusMotto = { keyword: kw, motto: mt };
       if (kw || mt) {
         const now = new Date();
         const pad = (n) => String(n).padStart(2, "0");
-        const ts = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const ts = `${dateStr} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
         state.focusLogbook.unshift({
           id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          date: dateStr,
           timestamp: ts,
           keyword: kw,
           motto: mt
@@ -2929,7 +2996,44 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       }
       saveState();
       renderFocusLogbook();
-      showToast("已儲存並寫入 Logbook");
+
+      const syncUrl = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
+      if (!syncUrl) {
+        showToast("已儲存至本機（未連線 Drive）");
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "儲存中...";
+      }
+      try {
+        console.log("[Mind.HQ Sync] save_logbook sent:", kw, mt);
+        const res = await fetch(syncUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "save_logbook",
+            keyword: kw,
+            motto: mt
+          })
+        });
+        const data = await res.json();
+        console.log("[Mind.HQ Sync] save_logbook response:", data);
+        if (data && data.ok === true) {
+          showToast("已儲存並同步至 Google Drive");
+        } else {
+          showToast("已儲存至本機（Drive 同步失敗）");
+        }
+      } catch (err) {
+        console.warn("[Mind.HQ Sync] save_logbook error:", err);
+        showToast("已儲存至本機（未連線 Drive）");
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "儲存並同步至 Google Drive";
+        }
+      }
     });
 
     const fyModal = document.getElementById("fiveYearModal");

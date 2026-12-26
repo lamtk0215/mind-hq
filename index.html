@@ -461,23 +461,60 @@
             <button type="button" class="ghost-btn" id="calExportIcsBtn" style="padding:5px 10px;font-size:12px;">匯出 (.ics)</button>
           </div>
         </div>
-        <div id="calDayEvents" class="cal-events-list"></div>
-        <form id="calAddForm" class="cal-add-form" hidden>
-          <input type="text" id="calEventTitle" required placeholder="事項標題（例如：交稅／Netflix 扣款／約食飯）" />
-          <div class="form-row two-col" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-            <input type="time" id="calEventTime" aria-label="時間（可選）" />
-            <input type="text" id="calEventNote" placeholder="備註（選填）" />
-          </div>
-          <div class="cal-cat-pills" role="radiogroup" aria-label="選擇日程分類">
-            <button type="button" class="cal-cat-pill active" data-cal-cat="monthly"><i class="cal-ring-dot cat-monthly"></i>每月交錢</button>
-            <button type="button" class="cal-cat-pill" data-cal-cat="yearly"><i class="cal-ring-dot cat-yearly"></i>每年交錢</button>
-            <button type="button" class="cal-cat-pill" data-cal-cat="meet"><i class="cal-ring-dot cat-meet"></i>約會聚餐</button>
-            <button type="button" class="cal-cat-pill" data-cal-cat="other"><i class="cal-ring-dot cat-other"></i>其他</button>
-          </div>
-          <button type="submit" class="primary-btn" style="width:100%;">儲存日程</button>
-        </form>
+        <div id="calDayEvents" class="cal-events-list" style="max-height:28dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div>
       </div>
     </div>
+  </div>
+
+  <!-- Dedicated Sub-modal: Add / Edit Calendar Event -->
+  <div class="modal-backdrop" id="calEventSubBackdrop" style="z-index:1190;" hidden></div>
+  <div class="modal-dialog" id="calEventSubModal" role="dialog" aria-modal="true" aria-labelledby="calEventSubTitle" style="z-index:1200;max-width:440px;width:min(92vw,440px);max-height:calc(100dvh - 80px);display:flex;flex-direction:column;" hidden>
+    <div class="modal-header cal-sticky-header">
+      <h3 id="calEventSubTitle">新增日程</h3>
+      <button type="button" class="icon-btn cal-close-btn" id="closeCalEventSubBtn" aria-label="關閉視窗">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form id="calAddForm" class="modal-body" style="overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:12px;">
+      <div class="form-row">
+        <label for="calEventDate">日期</label>
+        <input type="date" id="calEventDate" required />
+      </div>
+      <div class="form-row">
+        <label for="calEventTitle">事項標題 <span style="color:#f87171;">*</span></label>
+        <input type="text" id="calEventTitle" required placeholder="例如：交稅／Netflix 扣款／約食飯" />
+      </div>
+      <div class="form-row">
+        <label>分類</label>
+        <div class="cal-cat-pills" role="radiogroup" aria-label="選擇日程分類">
+          <button type="button" class="cal-cat-pill active" data-cal-cat="monthly"><i class="cal-ring-dot cat-monthly"></i>每月交錢</button>
+          <button type="button" class="cal-cat-pill" data-cal-cat="yearly"><i class="cal-ring-dot cat-yearly"></i>每年交錢</button>
+          <button type="button" class="cal-cat-pill" data-cal-cat="meet"><i class="cal-ring-dot cat-meet"></i>約會／聚餐</button>
+          <button type="button" class="cal-cat-pill" data-cal-cat="other"><i class="cal-ring-dot cat-other"></i>其他</button>
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="calEventRecur">重複規則</label>
+        <select id="calEventRecur" class="popover-input" style="width:100%;">
+          <option value="monthly">每月重複 (Monthly Recurring)</option>
+          <option value="yearly">每年重複 (Yearly Recurring)</option>
+          <option value="none">不重複（單次）</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="calEventTime">時間（選填）</label>
+        <input type="time" id="calEventTime" aria-label="時間（選填）" />
+        <small style="color:rgba(255,255,255,0.55);font-size:11px;margin-top:3px;display:block;">選填，用於紀錄及匯出 .ics 至手機日曆提醒</small>
+      </div>
+      <div class="form-row">
+        <label for="calEventNote">備註（選填）</label>
+        <input type="text" id="calEventNote" placeholder="備註（選填）" />
+      </div>
+      <div style="display:flex;gap:8px;margin-top:4px;">
+        <button type="button" class="ghost-btn" id="cancelCalEventSubBtn" style="flex:1;">取消</button>
+        <button type="submit" class="primary-btn" style="flex:1;">儲存日程</button>
+      </div>
+    </form>
   </div>
   <div id="calHoverTooltip" class="cal-hover-tooltip" hidden aria-hidden="true"></div>
 
@@ -610,21 +647,21 @@
   <div class="modal-backdrop" id="focusMottoBackdrop" hidden></div>
   <div class="modal-dialog focus-motto-modal" id="focusMottoModal" role="dialog" aria-modal="true" aria-labelledby="focusMottoTitle" hidden>
     <div class="modal-header cal-sticky-header">
-      <h3 id="focusMottoTitle">今日 Focus &amp; Motto</h3>
+      <h3 id="focusMottoTitle">今日留言板</h3>
       <button type="button" class="icon-btn cal-close-btn" id="closeFocusMottoBtn" aria-label="關閉視窗">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
     </div>
     <form id="focusMottoForm" class="modal-body">
       <div class="form-row">
-        <label for="fmKeywordInput">本週核心關鍵字</label>
+        <label for="fmKeywordInput">今日關鍵字 / 主題</label>
         <input type="text" id="fmKeywordInput" placeholder="例如：專注、簡潔、持續輸出" />
       </div>
       <div class="form-row">
-        <label for="fmMottoInput">個人提醒 / Motto</label>
-        <textarea id="fmMottoInput" rows="3" placeholder="寫給自己的一句提醒..."></textarea>
+        <label for="fmMottoInput">今日留言 / 提醒</label>
+        <textarea id="fmMottoInput" rows="3" placeholder="寫低今日嘅想法、靈感或給自己嘅一句提醒..."></textarea>
       </div>
-      <button type="submit" class="primary-btn" style="width:100%;">儲存至本機</button>
+      <button type="submit" class="primary-btn" id="fmSubmitBtn" style="width:100%;">儲存並同步至 Google Drive</button>
     </form>
     <div id="fmLogbookSection" style="border-top:1px solid rgba(255,255,255,0.1);padding:12px 20px 18px;max-height:32dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:rgba(255,255,255,0.55);margin-bottom:8px;">Logbook 歷史紀錄</div>
@@ -688,7 +725,7 @@
   <!-- Minimal Toast Notification -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=20261226zw"></script>
+  <script type="module" src="app.js?v=20261226zx"></script>
   <script type="module">
     import { createVilla3D } from "./villa3d.js?v=20261226zl";
 
