@@ -712,8 +712,8 @@
     <div class="modal-body">
       <p class="rose-quote-text" id="roseQuoteText">"It is only with the heart that one can see rightly."</p>
       <div class="form-row" style="margin-top:14px;">
-        <label for="roseReminderInput">Today's Little Reminder</label>
-        <input type="text" id="roseReminderInput" placeholder="Write a gentle note for today..." />
+        <label>Today's Little Reminder</label>
+        <div id="roseReminderText" style="font-size:13px;line-height:1.5;color:rgba(255,255,255,0.82);padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);min-height:36px;white-space:pre-wrap;word-break:break-word;"></div>
       </div>
       <div class="rose-actions">
         <button type="button" class="ghost-btn" id="roseNextQuoteBtn">Next Quote</button>
@@ -725,7 +725,7 @@
   <!-- Minimal Toast Notification -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=20261226zx"></script>
+  <script type="module" src="app.js?v=20261226zy"></script>
   <script type="module">
     import { createVilla3D } from "./villa3d.js?v=20261226zl";
 

@@ -3192,7 +3192,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     const closeBtn = document.getElementById("roseCloseBtn");
     const nextBtn = document.getElementById("roseNextQuoteBtn");
     const quoteEl = document.getElementById("roseQuoteText");
-    const reminderEl = document.getElementById("roseReminderInput");
+    const reminderTextEl = document.getElementById("roseReminderText");
     if (!modal || !quoteEl) return;
 
     const getDailyIndex = () => {
@@ -3205,11 +3205,35 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       quoteEl.textContent = `"${ROSE_QUOTES[idx % ROSE_QUOTES.length]}"`;
     };
 
-    const openRose = () => {
+    const getTodayReadOnlyReminder = () => {
       const todayKey = todayDateStr();
-      if (!state.roseReminders || typeof state.roseReminders !== "object") state.roseReminders = {};
+      if (Array.isArray(state.focusLogbook)) {
+        const entry = state.focusLogbook.find((x) => {
+          const d = x.date || (x.timestamp ? String(x.timestamp).slice(0, 10) : "");
+          return d === todayKey && (x.motto || x.keyword);
+        });
+        if (entry) {
+          return entry.motto ? (entry.keyword ? `${entry.keyword} — ${entry.motto}` : entry.motto) : entry.keyword;
+        }
+      }
+      if (state.focusMotto && (state.focusMotto.motto || state.focusMotto.keyword)) {
+        return state.focusMotto.motto
+          ? (state.focusMotto.keyword ? `${state.focusMotto.keyword} — ${state.focusMotto.motto}` : state.focusMotto.motto)
+          : state.focusMotto.keyword;
+      }
+      if (state.roseReminders && state.roseReminders[todayKey]) {
+        return state.roseReminders[todayKey];
+      }
+      return "";
+    };
+
+    const openRose = () => {
       showQuote(currentIdx);
-      if (reminderEl) reminderEl.value = state.roseReminders[todayKey] || "";
+      if (reminderTextEl) {
+        const txt = getTodayReadOnlyReminder();
+        reminderTextEl.textContent = txt || "今日尚未填寫留言（請於主頁「今日留言板」新增）。";
+        reminderTextEl.style.color = txt ? "rgba(255,255,255,0.88)" : "rgba(255,255,255,0.45)";
+      }
       if (backdrop) backdrop.hidden = false;
       modal.hidden = false;
     };
@@ -3231,13 +3255,6 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         }
         currentIdx = next;
         showQuote(currentIdx);
-      });
-    }
-    if (reminderEl) {
-      reminderEl.addEventListener("input", () => {
-        if (!state.roseReminders || typeof state.roseReminders !== "object") state.roseReminders = {};
-        state.roseReminders[todayDateStr()] = reminderEl.value;
-        saveState();
       });
     }
 
