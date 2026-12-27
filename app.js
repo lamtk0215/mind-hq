@@ -1122,11 +1122,37 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
   }
 
   function markMarketReportRead(id) {
+    const rid = String(id);
     const set = getReadMarketReportIds();
-    set.add(String(id));
+    set.add(rid);
     try {
       localStorage.setItem(MARKET_READ_KEY, JSON.stringify([...set]));
     } catch (_e) {}
+
+    // Sync to cloud (Single Source of Truth)
+    const syncUrl = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
+    if (syncUrl && rid) {
+      fetch(syncUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "markRead", id: rid })
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          console.log("[Mind.HQ Sync] markRead response:", data);
+          if (data && Array.isArray(data.readReportIds)) {
+            try {
+              localStorage.setItem(MARKET_READ_KEY, JSON.stringify(data.readReportIds.map(String)));
+            } catch (_e) {}
+            const room = state.rooms.find((r) => r.id === activeRoomId);
+            if (room) renderRoomInterior(room);
+            if (!document.getElementById("envelopeModal").hidden && envelopeModalMode === "trading") {
+              renderEnvelopeModal();
+            }
+          }
+        })
+        .catch((err) => console.warn("[Mind.HQ Sync] markRead error:", err));
+    }
   }
 
   async function fetchMarketsRoomData() {
@@ -1144,6 +1170,14 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
 
       const spinePalette = ["#334a66", "#7a3b3e", "#9e8562", "#47545e", "#4d6448", "#5f4c69"];
       let changed = false;
+
+      // 0. readReportIds -> Cloud is Single Source of Truth (overwrite local cache)
+      if (Array.isArray(data.readReportIds)) {
+        try {
+          localStorage.setItem(MARKET_READ_KEY, JSON.stringify(data.readReportIds.map(String)));
+        } catch (_e) {}
+        changed = true;
+      }
 
       // 1. books -> update 知識書櫃
       if (Array.isArray(data.books)) {
