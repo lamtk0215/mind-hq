@@ -3330,15 +3330,35 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     const fmKey = document.getElementById("fmKeywordInput");
     const fmText = document.getElementById("fmMottoInput");
     const fmLogList = document.getElementById("fmLogbookList");
+    const fmLogToggleBtn = document.getElementById("fmLogbookToggleAllBtn");
+    let fmLogbookShowAll = false;
+    const FM_LOGBOOK_PREVIEW = 4;
+
+    if (fmLogToggleBtn) {
+      fmLogToggleBtn.addEventListener("click", () => {
+        fmLogbookShowAll = !fmLogbookShowAll;
+        renderFocusLogbook();
+      });
+    }
 
     const renderFocusLogbook = () => {
       if (!fmLogList) return;
-      if (state.focusLogbook.length === 0) {
+      const total = state.focusLogbook.length;
+      if (fmLogToggleBtn) {
+        if (total > FM_LOGBOOK_PREVIEW) {
+          fmLogToggleBtn.hidden = false;
+          fmLogToggleBtn.textContent = fmLogbookShowAll ? "收合" : `顯示全部（共 ${total} 條）`;
+        } else {
+          fmLogToggleBtn.hidden = true;
+        }
+      }
+      if (total === 0) {
         fmLogList.innerHTML = `<div style="font-size:12px;color:rgba(255,255,255,0.45);padding:4px 0;">暫無歷史紀錄，儲存後會自動保留於此。</div>`;
         return;
       }
       fmLogList.innerHTML = "";
-      state.focusLogbook.forEach((entry) => {
+      const visibleEntries = fmLogbookShowAll ? state.focusLogbook : state.focusLogbook.slice(0, FM_LOGBOOK_PREVIEW);
+      visibleEntries.forEach((entry) => {
         const card = document.createElement("div");
         card.style.cssText = "background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:9px 11px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;";
         const body = document.createElement("div");

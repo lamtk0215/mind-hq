@@ -656,8 +656,14 @@
       </div>
       <button type="submit" class="primary-btn" id="fmSubmitBtn" style="width:100%;">儲存並同步至 Google Drive</button>
     </form>
-    <div id="fmLogbookSection" style="border-top:1px solid rgba(255,255,255,0.1);padding:12px 20px 18px;max-height:32dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;">
-      <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:rgba(255,255,255,0.55);margin-bottom:8px;">Logbook 歷史紀錄</div>
+    <div id="fmLogbookSection" style="border-top:1px solid rgba(255,255,255,0.1);padding:12px 20px 18px;max-height:36dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+        <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:rgba(255,255,255,0.55);">Logbook 歷史紀錄</div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="text-btn" id="fmLogbookToggleAllBtn" hidden style="font-size:11px;color:rgba(230,203,153,0.9);padding:2px 6px;">顯示全部</button>
+          <a href="https://drive.google.com/drive/folders/1HozMv6VpEcW02H1YZ8TbBmIyIvGRSfbM" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:rgba(255,255,255,0.72);text-decoration:none;border:1px solid rgba(255,255,255,0.18);border-radius:999px;padding:2px 8px;white-space:nowrap;">Drive 檢視 ↗</a>
+        </div>
+      </div>
       <div id="fmLogbookList" style="display:flex;flex-direction:column;gap:8px;"></div>
     </div>
   </div>
@@ -718,7 +724,7 @@
   <!-- Minimal Toast Notification -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=20261227f"></script>
+  <script type="module" src="app.js?v=20261227g"></script>
   <script type="module">
     import { createVilla3D } from "./villa3d.js?v=20261226zl";
 
