@@ -945,14 +945,18 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
 
     const activeQuery = (document.getElementById("globalSearch").value || "").trim().toLowerCase();
     const matchedFiles = [];
-    const sortedFiles = [...room.files].sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 8);
+    const hasGasSync = Boolean((localStorage.getItem("mindhq_gas_sync_url") || "").trim());
+    const visibleFiles = hasGasSync
+      ? room.files.filter((f) => !/^seed/i.test(String(f && f.id || "")))
+      : room.files;
+    const sortedFiles = [...visibleFiles].sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 8);
 
     const resolveMemoDriveUrl = (memo) => {
       if (!memo || typeof memo !== "object") return "";
       const direct = String(memo.url || memo.driveUrl || "").trim();
       if (direct && direct !== "#" && !/^javascript:/i.test(direct)) return direct;
       const id = String(memo.id || "").trim();
-      if (id && !/^(f-|mkt-memo-|note-|demo-|memo-)/i.test(id)) {
+      if (id && !/^(seed|memo_|local_|f-|mkt-memo-|note-|demo-|memo-)/i.test(id)) {
         return `https://drive.google.com/file/d/${id}/view`;
       }
       return "";
@@ -981,7 +985,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
           if (memoUrl) {
             window.open(memoUrl, "_blank", "noopener,noreferrer");
           } else {
-            showToast("此筆記尚未綁定 Google Drive 連結");
+            showToast("此為示範資料或尚未同步至 Google Drive");
           }
         });
         board.appendChild(note);
