@@ -2486,17 +2486,26 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     }
 
     function buildGoogleCalUrl(ev) {
-      const compact = (ev.date || todayDateStr()).replace(/-/g, "");
-      const dt = new Date((ev.date || todayDateStr()) + "T00:00:00");
-      dt.setDate(dt.getDate() + 1);
-      const nextCompact = `${dt.getFullYear()}${pad2(dt.getMonth() + 1)}${pad2(dt.getDate())}`;
+      const dateStr = ev.date || todayDateStr();
       const c = normalizeCalCat(ev.cat);
       const params = new URLSearchParams({
         action: "TEMPLATE",
         text: `[${CAL_CAT_LABEL[c]}] ${ev.title}`,
-        dates: `${compact}/${nextCompact}`,
-        details: ev.note || "由 Second Brain · Glass Villa 建立"
+        details: ev.note || "由 Mind.HQ 建立"
       });
+      if (ev.time && /^\d{2}:\d{2}$/.test(ev.time)) {
+        const dtStart = new Date(`${dateStr}T${ev.time}:00`);
+        const dtEnd = new Date(dtStart.getTime() + 60 * 60 * 1000);
+        const fmt = (d) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}T${pad2(d.getHours())}${pad2(d.getMinutes())}00`;
+        params.set("dates", `${fmt(dtStart)}/${fmt(dtEnd)}`);
+        params.set("ctz", "Asia/Hong_Kong");
+      } else {
+        const compact = dateStr.replace(/-/g, "");
+        const dt = new Date(dateStr + "T00:00:00");
+        dt.setDate(dt.getDate() + 1);
+        const nextCompact = `${dt.getFullYear()}${pad2(dt.getMonth() + 1)}${pad2(dt.getDate())}`;
+        params.set("dates", `${compact}/${nextCompact}`);
+      }
       return `https://calendar.google.com/calendar/render?${params.toString()}`;
     }
 
@@ -2521,13 +2530,16 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         const c = normalizeCalCat(ev.cat);
         const recur = ev.recur || defaultRecurForCat(c);
         const dStart = ev.date.replace(/-/g, "");
+        const hasTime = Boolean(ev.time && /^\d{2}:\d{2}$/.test(ev.time));
         lines.push("BEGIN:VEVENT", `UID:${ev.id}@mindhq-local`);
-        if (ev.time && /^\d{2}:\d{2}$/.test(ev.time)) {
-          const [hh, mm] = ev.time.split(":").map(Number);
+        if (hasTime) {
           const dtStart = new Date(`${ev.date}T${ev.time}:00`);
           const dtEnd = new Date(dtStart.getTime() + 60 * 60 * 1000);
           const fmt = (d) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}T${pad2(d.getHours())}${pad2(d.getMinutes())}00`;
-          lines.push(`DTSTART:${fmt(dtStart)}`, `DTEND:${fmt(dtEnd)}`);
+          lines.push(
+            `DTSTART;TZID=Asia/Hong_Kong:${fmt(dtStart)}`,
+            `DTEND;TZID=Asia/Hong_Kong:${fmt(dtEnd)}`
+          );
         } else {
           const dt = new Date(ev.date + "T00:00:00");
           dt.setDate(dt.getDate() + 1);
@@ -2538,9 +2550,18 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         else if (recur === "yearly") lines.push("RRULE:FREQ=YEARLY");
         lines.push(
           `SUMMARY:[${CAL_CAT_LABEL[c]}] ${ev.title}`,
-          `DESCRIPTION:${(ev.note || "").replace(/\n/g, "\\n")}`,
-          "END:VEVENT"
+          `DESCRIPTION:${(ev.note || "").replace(/\n/g, "\\n")}`
         );
+        if (hasTime) {
+          lines.push(
+            "BEGIN:VALARM",
+            "TRIGGER:-PT0M",
+            "ACTION:DISPLAY",
+            "DESCRIPTION:Reminder",
+            "END:VALARM"
+          );
+        }
+        lines.push("END:VEVENT");
       });
       lines.push("END:VCALENDAR");
       const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
