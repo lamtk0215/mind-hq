@@ -4416,3 +4416,40 @@ body[data-theme="night"] .aurora-overlay {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.35; transform: scale(0.8); }
 }
+
+/* Dark-mode polish for Add/Edit Calendar Event Sub-modal */
+#calEventSubModal {
+  color-scheme: dark;
+}
+
+#calEventSubModal input,
+#calEventSubModal select,
+#calEventSubModal textarea {
+  color-scheme: dark;
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #f3f4f6;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+#calEventSubModal input::placeholder,
+#calEventSubModal textarea::placeholder {
+  color: rgba(229, 231, 235, 0.58);
+}
+
+#calEventSubModal select option {
+  background-color: #1e2028;
+  color: #f3f4f6;
+}
+
+#calEventSubModal input[type="date"]::-webkit-calendar-picker-indicator,
+#calEventSubModal input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.92);
+  opacity: 0.85;
+  cursor: pointer;
+}
+
+#cancelCalEventSubBtn {
+  color: #e5e7eb;
+  border-color: rgba(255, 255, 255, 0.22);
+  background-color: rgba(255, 255, 255, 0.06);
+}
