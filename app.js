@@ -1097,6 +1097,8 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     syncBookColorSwatches(book && book.color ? book.color : "#334a66");
     const openLinkBtn = document.getElementById("bookOpenLinkBtn");
     if (openLinkBtn) openLinkBtn.hidden = !book;
+    const deleteBookBtn = document.getElementById("deleteBookBtn");
+    if (deleteBookBtn) deleteBookBtn.hidden = !book;
     backdrop.hidden = false;
     modal.hidden = false;
   }
@@ -2387,9 +2389,69 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     const bookBackdrop = document.getElementById("bookModalBackdrop");
     const bookForm = document.getElementById("bookForm");
     const bookOpenLinkBtn = document.getElementById("bookOpenLinkBtn");
+    const deleteBookBtn = document.getElementById("deleteBookBtn");
     if (closeBookBtn) closeBookBtn.addEventListener("click", closeBookModal);
     if (cancelBookBtn) cancelBookBtn.addEventListener("click", closeBookModal);
     if (bookBackdrop) bookBackdrop.addEventListener("click", closeBookModal);
+    if (deleteBookBtn) {
+      deleteBookBtn.addEventListener("click", async () => {
+        if (!editingBookCtx || !editingBookCtx.book || !editingBookCtx.room) return;
+        const { room, book } = editingBookCtx;
+        const bookName = String(book.name || book.title || "未命名書本");
+        const fileCount = typeof book.fileCount === "number"
+          ? book.fileCount
+          : (typeof book.count === "number" ? book.count : 0);
+        const msg = fileCount > 0
+          ? `『${bookName}』內仍有 ${fileCount} 個檔案，確定要連同整個資料夾移至 Google Drive 垃圾桶嗎？`
+          : `確定要將空資料夾『${bookName}』移至 Google Drive 垃圾桶嗎？`;
+        if (!confirm(msg)) return;
+
+        const syncUrl = getGasSyncUrl();
+        const roomCode = room.floor || "";
+        const removeBookLocally = () => {
+          room.books = (room.books || []).filter((bk) => bk !== book && bk.id !== book.id);
+          saveState(state, { fromCloud: Boolean(syncUrl) });
+          if (activeRoomId === room.id) renderRoomInterior(room);
+          closeBookModal();
+          showToast("已移至 Google Drive 垃圾桶");
+        };
+
+        if (!syncUrl) {
+          removeBookLocally();
+          return;
+        }
+
+        deleteBookBtn.disabled = true;
+        deleteBookBtn.textContent = "刪除中...";
+        try {
+          const payload = {
+            action: "delete_book",
+            code: roomCode,
+            folderId: book.folderId ? String(book.folderId).trim() : "",
+            name: bookName
+          };
+          console.log("[Mind.HQ Sync] delete_book sent:", payload);
+          const res = await fetch(syncUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          console.log("[Mind.HQ Sync] delete_book response:", data);
+          if (data && data.ok === true) {
+            removeBookLocally();
+          } else {
+            showToast((data && data.error) || "刪除失敗，請稍後再試");
+          }
+        } catch (err) {
+          console.warn("[Mind.HQ Sync] delete_book error:", err);
+          showToast("刪除失敗：無法連線至 Google Drive");
+        } finally {
+          deleteBookBtn.disabled = false;
+          deleteBookBtn.textContent = "刪除書本";
+        }
+      });
+    }
     if (bookOpenLinkBtn) {
       bookOpenLinkBtn.addEventListener("click", () => {
         const inputVal = document.getElementById("bookUrlInput").value.trim();
