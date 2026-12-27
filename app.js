@@ -1337,16 +1337,21 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       room.books = data.books.map((b, i) => {
         const title = String(b.title || b.name || "未命名書本");
         const prev = existingByTitle.get(title.trim().toLowerCase()) || {};
-        const resolvedUrl = resolveBookDriveUrl(b) || resolveBookDriveUrl(prev);
+        const backendUrl = resolveBookDriveUrl(b);
+        const backendDriveUrl = b.driveUrl ? String(b.driveUrl).trim() : "";
+        const backendFolderUrl = b.folderUrl ? String(b.folderUrl).trim() : "";
+        const backendFolderId = b.folderId ? String(b.folderId).trim() : "";
         return {
           ...prev,
           id: b.id || prev.id || `${room.floor}-bk-${i}-${Date.now()}`,
           title,
-          url: resolvedUrl,
-          driveUrl: (b.driveUrl ? String(b.driveUrl).trim() : "") || (prev.driveUrl || ""),
-          folderUrl: (b.folderUrl ? String(b.folderUrl).trim() : "") || (prev.folderUrl || ""),
-          folderId: (b.folderId ? String(b.folderId).trim() : "") || (prev.folderId || ""),
-          description: b.description !== undefined ? String(b.description || "") : (prev.description || ""),
+          url: backendUrl || resolveBookDriveUrl(prev),
+          driveUrl: backendDriveUrl || prev.driveUrl || "",
+          folderUrl: backendFolderUrl || prev.folderUrl || "",
+          folderId: backendFolderId || prev.folderId || "",
+          description: b.description !== undefined && b.description !== ""
+            ? String(b.description)
+            : (prev.description || ""),
           fileCount: typeof b.fileCount === "number"
             ? b.fileCount
             : (typeof b.count === "number" ? b.count : prev.fileCount),
@@ -1365,8 +1370,9 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         if (updatedBook) {
           editingBookCtx.book = updatedBook;
           const urlInput = document.getElementById("bookUrlInput");
-          if (urlInput && !urlInput.value.trim()) {
-            urlInput.value = resolveBookDriveUrl(updatedBook);
+          const resolvedUpdated = resolveBookDriveUrl(updatedBook);
+          if (urlInput && resolvedUpdated) {
+            urlInput.value = resolvedUpdated;
           }
         }
       }
