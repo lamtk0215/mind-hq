@@ -4454,36 +4454,81 @@ body[data-theme="night"] .aurora-overlay {
   background-color: rgba(255, 255, 255, 0.06);
 }
 
-/* Calendar modal spacing & scrollable daily events polish */
+/* Calendar modal flex-scroll layout & tight grid spacing */
+#calendarModal {
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+  max-height: 85dvh;
+  overflow: hidden;
+}
+
+#calendarModal .modal-header {
+  flex-shrink: 0;
+}
+
+#calendarModal .modal-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 24px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+#calendarModal .cal-nav,
+#calendarModal .cal-weekdays,
+#calendarModal .cal-grid,
+#calendarModal .cal-legend,
+#calendarModal .cal-day-head {
+  flex-shrink: 0;
+}
+
 #calendarModal .cal-grid {
-  gap: 4px;
+  gap: 3px;
 }
 
 #calendarModal .cal-cell {
-  padding: 5px 2px;
-  min-height: 36px;
+  padding: 4px 2px;
+  min-height: 32px;
+}
+
+#calendarModal .cal-day-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 #calDayEvents {
+  flex: 1;
+  min-height: 0;
+  max-height: none !important;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: 20px;
+  padding-bottom: 24px;
   padding-right: 4px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.28) rgba(255, 255, 255, 0.05);
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
 
+#calendarModal .modal-body::-webkit-scrollbar,
 #calDayEvents::-webkit-scrollbar {
   width: 6px;
 }
 
+#calendarModal .modal-body::-webkit-scrollbar-track,
 #calDayEvents::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 999px;
+  background: transparent;
 }
 
+#calendarModal .modal-body::-webkit-scrollbar-thumb,
 #calDayEvents::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.22);
   border-radius: 999px;
 }
 
