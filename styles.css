@@ -4537,3 +4537,36 @@ body[data-theme="night"] .aurora-overlay {
   border-color: rgba(134, 239, 172, 0.38);
   background: rgba(52, 211, 153, 0.12);
 }
+
+/* Global dark-mode polish for room drawer & modal selects/inputs */
+#reportDrawer select,
+#reportDrawer input,
+#reportDrawer textarea,
+.modal-dialog select {
+  color-scheme: dark;
+}
+
+#reportDrawer select option,
+.modal-dialog select option,
+select option {
+  background-color: #1e2028;
+  color: #f3f4f6;
+}
+
+#reportDrawer .file-quick-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: rgba(230, 203, 153, 0.9);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+#reportDrawer .file-quick-link:hover {
+  background: rgba(230, 203, 153, 0.18);
+}

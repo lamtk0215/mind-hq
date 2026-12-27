@@ -1524,10 +1524,15 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         .map((t) => `<span class="file-tag">${escapeHtml(t)}</span>`)
         .join("");
 
+      const quickLinkHtml = file.url
+        ? `<a class="file-quick-link" href="${escapeAttr(file.url)}" target="_blank" rel="noopener noreferrer" title="開新分頁開啟連結" aria-label="開新分頁開啟連結"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>`
+        : "";
+
       card.innerHTML = `
         <div class="file-card-top">
           <span class="file-type-pill">${escapeHtml(file.type || "Note")}</span>
           <div class="file-card-actions">
+            ${quickLinkHtml}
             <button type="button" class="icon-btn edit-file-btn" title="編輯">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/>
@@ -1548,8 +1553,17 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         </div>
       `;
 
-      card.querySelector(".edit-file-btn").addEventListener("click", () => startEditFile(file));
-      card.querySelector(".delete-file-btn").addEventListener("click", () => deleteFile(file.id));
+      card.querySelectorAll("a").forEach((a) => {
+        a.addEventListener("click", (ev) => ev.stopPropagation());
+      });
+      card.querySelector(".edit-file-btn").addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        startEditFile(file);
+      });
+      card.querySelector(".delete-file-btn").addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        deleteFile(file.id);
+      });
       listEl.appendChild(card);
     });
   }
@@ -1576,9 +1590,10 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     document.getElementById("fileUrlInput").value = file.url || "";
     document.getElementById("fileSummaryInput").value = file.summary || "";
     document.getElementById("fileTagsInput").value = (file.tags || []).join(", ");
-    document.getElementById("formModeTitle").textContent = "編輯紀錄";
-    document.getElementById("saveBtnLabel").textContent = "更新紀錄";
-    document.getElementById("cancelEditBtn").hidden = false;
+    document.getElementById("formModeTitle").textContent = `編輯筆記：${file.title || ""}`;
+    document.getElementById("saveBtnLabel").textContent = "儲存並同步至 Google Drive";
+    const cancelBtn = document.getElementById("cancelEditBtn");
+    if (cancelBtn) cancelBtn.hidden = false;
     showFileFormView();
     document.getElementById("fileTitleInput").focus();
   }
@@ -1587,9 +1602,8 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     document.getElementById("fileForm").reset();
     document.getElementById("editFileId").value = "";
     document.getElementById("fileDateInput").value = todayDateStr();
-    document.getElementById("formModeTitle").textContent = "快速新增紀錄";
-    document.getElementById("saveBtnLabel").textContent = "儲存至 localStorage";
-    document.getElementById("cancelEditBtn").hidden = true;
+    document.getElementById("formModeTitle").textContent = "編輯筆記";
+    document.getElementById("saveBtnLabel").textContent = "儲存並同步至 Google Drive";
   }
 
   function deleteFile(fileId) {
@@ -1609,10 +1623,10 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
 
     const editId = document.getElementById("editFileId").value.trim();
     const title = document.getElementById("fileTitleInput").value.trim();
-    if (!title) return;
+    if (!title || !editId) return;
 
     const payload = {
-      id: editId || `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: editId,
       title,
       type: document.getElementById("fileTypeInput").value,
       date: document.getElementById("fileDateInput").value || todayDateStr(),
@@ -1625,16 +1639,27 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         .filter(Boolean)
     };
 
-    if (editId) {
-      const idx = room.files.findIndex((f) => f.id === editId);
-      if (idx >= 0) room.files[idx] = payload;
-      showToast("已更新文件紀錄。");
-    } else {
-      room.files.unshift(payload);
-      showToast("已新增文件至本機 localStorage。");
-    }
+    const idx = room.files.findIndex((f) => f.id === editId);
+    if (idx >= 0) room.files[idx] = payload;
 
     saveState();
+    const syncUrl = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
+    if (syncUrl) {
+      fetch(syncUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "update_memo",
+          code: room.floor || "",
+          memo: payload
+        })
+      })
+        .then(() => showToast("已儲存並同步至 Google Drive"))
+        .catch(() => showToast("已儲存至本機（Drive 同步失敗）"));
+    } else {
+      showToast("已儲存至本機（未連線 Drive）");
+    }
+
     resetFileForm();
     hideFileFormView();
     renderVilla();
