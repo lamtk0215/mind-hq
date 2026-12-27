@@ -162,11 +162,10 @@
       <button type="button" class="ghost-btn subtle" id="resetSeedBtn">載入預設</button>
     </div>
     <div class="popover-section">
-      <label class="popover-label" for="gcalClientIdInput">Google Calendar OAuth Client ID（選填・僅存本機）</label>
-      <input type="text" id="gcalClientIdInput" class="popover-input" placeholder="留空即可使用免登入同步" autocomplete="off" />
-    </div>
-    <div class="popover-section">
-      <label class="popover-label" for="gasSyncUrlInput">Google Apps Script Sync URL（選填・僅存本機）</label>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+        <label class="popover-label" for="gasSyncUrlInput" style="margin-bottom:0;">Google Apps Script Sync URL（選填・僅存本機）</label>
+        <a href="https://docs.google.com/document/d/1qZH08G5MhMGsuqlJ9whCw9fJIFiSmUOpUkzCaP7bouk/edit?usp=drivesdk" target="_blank" rel="noopener noreferrer" class="ghost-btn" style="flex-shrink:0;padding:2px 8px;font-size:11px;text-decoration:none;white-space:nowrap;">v1.0 教學</a>
+      </div>
       <input type="url" id="gasSyncUrlInput" class="popover-input" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
       <div class="gas-sync-row">
         <button type="button" class="ghost-btn" id="gasTestConnBtn" style="flex-shrink:0;padding:5px 11px;font-size:12px;">測試連線</button>
