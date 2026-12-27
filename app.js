@@ -860,35 +860,41 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
 
     const books = Array.isArray(room.books) ? room.books : [];
     books.forEach((book, i) => {
+      const targetUrl = resolveBookDriveUrl(book);
       const wrap = document.createElement("div");
       wrap.className = "book-spine-wrap";
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "book-spine" + (book.url ? " is-bound" : "");
+      btn.className = "book-spine" + (targetUrl ? " is-bound" : "");
       btn.style.background = book.color || spinePalette[i % spinePalette.length];
       btn.style.height = `${96 + (i % 3) * 12}px`;
-      btn.title = book.url
+      btn.title = targetUrl
         ? `${book.title} — 點擊開啟已綁定連結`
         : book.isAppPortfolio
           ? `${book.title} — 點擊開啟 App 卡片牆`
-          : `${book.title} — 尚未綁定連結，點擊設定`;
+          : `${book.title} — 尚未綁定連結`;
 
       const countText = book.isAppPortfolio
         ? `${(book.apps || []).length}`
-        : book.url ? "LINK" : "+";
+        : typeof book.fileCount === "number"
+          ? `${book.fileCount}`
+          : targetUrl ? "LINK" : "+";
 
       btn.innerHTML = `
-        ${book.url ? `<span class="book-bound-dot" aria-label="已綁定連結"></span>` : ""}
+        ${targetUrl ? `<span class="book-bound-dot" aria-label="已綁定連結"></span>` : ""}
         <span class="book-spine-title">${escapeHtml(book.title)}</span>
         <span class="book-spine-count">${escapeHtml(countText)}</span>
       `;
       btn.addEventListener("click", () => {
         if (book.isAppPortfolio) {
           openAppPortfolioPanel(room, book);
-        } else if (book.url && book.url.trim()) {
-          window.open(book.url.trim(), "_blank", "noopener,noreferrer");
+          return;
+        }
+        const liveUrl = resolveBookDriveUrl(book);
+        if (liveUrl) {
+          window.open(liveUrl, "_blank", "noopener,noreferrer");
         } else {
-          openBookModal(room, book);
+          showToast("此書本尚未同步 Google Drive 連結");
         }
       });
 
@@ -1046,6 +1052,33 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     document.querySelectorAll(".book-color-swatch").forEach((sw) => {
       sw.classList.toggle("active", sw.dataset.color === selectedBookColor);
     });
+  }
+
+  function resolveBookDriveUrl(book) {
+    if (!book || typeof book !== "object") return "";
+    const direct = String(book.url || book.driveUrl || book.folderUrl || "").trim();
+    if (direct) return direct;
+    const folderId = String(book.folderId || "").trim();
+    if (folderId) return `https://drive.google.com/drive/folders/${folderId}`;
+    return "";
+  }
+
+  function applyBookDriveMeta(book, payload) {
+    if (!book || !payload || typeof payload !== "object") return false;
+    let updated = false;
+    const src = payload.book && typeof payload.book === "object" ? payload.book : payload;
+    const driveUrl = String(src.driveUrl || "").trim();
+    const folderUrl = String(src.folderUrl || "").trim();
+    const folderId = String(src.folderId || "").trim();
+    if (driveUrl && book.driveUrl !== driveUrl) { book.driveUrl = driveUrl; updated = true; }
+    if (folderUrl && book.folderUrl !== folderUrl) { book.folderUrl = folderUrl; updated = true; }
+    if (folderId && book.folderId !== folderId) { book.folderId = folderId; updated = true; }
+    const resolved = resolveBookDriveUrl(src) || resolveBookDriveUrl(book);
+    if (resolved && book.url !== resolved) {
+      book.url = resolved;
+      updated = true;
+    }
+    return updated;
   }
 
   function openBookModal(room, book) {
