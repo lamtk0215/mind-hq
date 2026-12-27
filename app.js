@@ -1352,41 +1352,71 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       if (!res.ok) return;
       const data = await res.json();
       if (!data || typeof data !== "object") return;
-      if (!Array.isArray(data.books)) return;
+      let changed = false;
+      if (Array.isArray(data.books)) {
+        const spinePalette = ["#334a66", "#7a3b3e", "#9e8562", "#47545e", "#4d6448", "#5f4c69"];
+        const existingByFolderId = new Map(
+          (room.books || [])
+            .filter((bk) => bk.folderId)
+            .map((bk) => [String(bk.folderId).trim(), bk])
+        );
+        const existingByTitle = new Map(
+          (room.books || []).map((bk) => [String(bk.title || "").trim().toLowerCase(), bk])
+        );
 
-      const spinePalette = ["#334a66", "#7a3b3e", "#9e8562", "#47545e", "#4d6448", "#5f4c69"];
-      const existingByTitle = new Map(
-        (room.books || []).map((bk) => [String(bk.title || "").trim().toLowerCase(), bk])
-      );
+        room.books = data.books.map((b, i) => {
+          const title = String(b.name || b.title || "未命名書本");
+          const backendFolderId = b.folderId ? String(b.folderId).trim() : "";
+          const prev = (backendFolderId && existingByFolderId.get(backendFolderId))
+            || existingByTitle.get(title.trim().toLowerCase())
+            || {};
+          const backendUrl = resolveBookDriveUrl(b);
+          const backendDriveUrl = b.driveUrl ? String(b.driveUrl).trim() : "";
+          const backendFolderUrl = b.folderUrl ? String(b.folderUrl).trim() : "";
+          return {
+            ...prev,
+            id: b.id || prev.id || `${room.floor}-bk-${i}-${Date.now()}`,
+            title,
+            url: backendUrl || resolveBookDriveUrl(prev),
+            driveUrl: backendDriveUrl || prev.driveUrl || "",
+            folderUrl: backendFolderUrl || prev.folderUrl || "",
+            folderId: backendFolderId || prev.folderId || "",
+            description: b.description !== undefined && b.description !== ""
+              ? String(b.description)
+              : (prev.description || ""),
+            fileCount: typeof b.fileCount === "number"
+              ? b.fileCount
+              : (typeof b.count === "number" ? b.count : prev.fileCount),
+            color: b.color || prev.color || spinePalette[i % spinePalette.length]
+          };
+        });
+        changed = true;
+      }
 
-      room.books = data.books.map((b, i) => {
-        const title = String(b.title || b.name || "未命名書本");
-        const prev = existingByTitle.get(title.trim().toLowerCase()) || {};
-        const backendUrl = resolveBookDriveUrl(b);
-        const backendDriveUrl = b.driveUrl ? String(b.driveUrl).trim() : "";
-        const backendFolderUrl = b.folderUrl ? String(b.folderUrl).trim() : "";
-        const backendFolderId = b.folderId ? String(b.folderId).trim() : "";
-        return {
-          ...prev,
-          id: b.id || prev.id || `${room.floor}-bk-${i}-${Date.now()}`,
-          title,
-          url: backendUrl || resolveBookDriveUrl(prev),
-          driveUrl: backendDriveUrl || prev.driveUrl || "",
-          folderUrl: backendFolderUrl || prev.folderUrl || "",
-          folderId: backendFolderId || prev.folderId || "",
-          description: b.description !== undefined && b.description !== ""
-            ? String(b.description)
-            : (prev.description || ""),
-          fileCount: typeof b.fileCount === "number"
-            ? b.fileCount
-            : (typeof b.count === "number" ? b.count : prev.fileCount),
-          color: b.color || prev.color || spinePalette[i % spinePalette.length]
-        };
-      });
+      if (Array.isArray(data.memos)) {
+        const sortedMemos = [...data.memos].sort((a, b) => {
+          const ta = String(a.updatedAt || a.modifiedTime || a.date || "");
+          const tb = String(b.updatedAt || b.modifiedTime || b.date || "");
+          return tb.localeCompare(ta);
+        });
+        room.files = sortedMemos.slice(0, 6).map((m, i) => ({
+          id: m.id ? String(m.id).trim() : `${room.floor}-memo-${i}-${Date.now()}`,
+          title: String(m.title || m.name || "未命名筆記"),
+          type: m.type || "Note",
+          date: m.date || todayDateStr(),
+          updatedAt: m.updatedAt || m.modifiedTime || m.date || "",
+          url: String(m.url || m.driveUrl || "").trim(),
+          summary: String(m.summary || m.content || ""),
+          tags: Array.isArray(m.tags) ? m.tags : []
+        }));
+        changed = true;
+      }
 
-      saveState(state, { fromCloud: true });
-      if (activeRoomId === roomId) {
-        renderDrawerContent();
+      if (changed) {
+        saveState(state, { fromCloud: true });
+        if (activeRoomId === roomId) {
+          renderDrawerContent();
+        }
       }
       if (editingBookCtx && editingBookCtx.room && editingBookCtx.room.id === roomId && editingBookCtx.book) {
         const updatedBook = room.books.find(
