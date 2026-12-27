@@ -2677,7 +2677,6 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     const calTodayBtn = document.getElementById("calTodayBtn");
     const calAddForm = document.getElementById("calAddForm");
     const calExportIcsBtn = document.getElementById("calExportIcsBtn");
-    const gcalClientInput = document.getElementById("gcalClientIdInput");
 
     const CAL_CAT_LABEL = {
       monthly: "每月交錢",
@@ -3133,15 +3132,6 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       renderCalendar();
       showToast("已儲存日程至本機 localStorage");
     });
-
-    if (gcalClientInput) {
-      gcalClientInput.value = state.gcalClientId || "";
-      gcalClientInput.addEventListener("change", () => {
-        state.gcalClientId = gcalClientInput.value.trim();
-        saveState();
-        showToast("已更新本機 OAuth Client ID（不會上傳 GitHub）");
-      });
-    }
 
     // Escape key closes drawer / modal
     document.addEventListener("keydown", (e) => {
