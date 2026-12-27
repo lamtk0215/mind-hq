@@ -1256,7 +1256,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       if (Array.isArray(data.books)) {
         tradingRoom.books = data.books.map((b, i) => ({
           id: b.id || `mkt-bk-${i}-${Date.now()}`,
-          title: String(b.title || b.name || "未命名書本"),
+          title: String(b.name || b.title || "未命名書本"),
           url: resolveBookDriveUrl(b),
           driveUrl: b.driveUrl ? String(b.driveUrl).trim() : "",
           folderUrl: b.folderUrl ? String(b.folderUrl).trim() : "",
@@ -1560,9 +1560,8 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     renderQuickDock();
     if (roomId === "trading") {
       fetchMarketsRoomData();
-    } else {
-      syncRoom(roomId);
     }
+    syncRoom(roomId);
     document.getElementById("drawerBackdrop").hidden = false;
     const drawer = document.getElementById("reportDrawer");
     drawer.classList.add("open");
