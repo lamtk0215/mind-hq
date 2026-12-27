@@ -1168,11 +1168,8 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     // Sync to cloud (Single Source of Truth)
     const syncUrl = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
     if (syncUrl && rid) {
-      fetch(syncUrl, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "markRead", id: rid })
-      })
+      const sep = syncUrl.includes("?") ? "&" : "?";
+      fetch(`${syncUrl}${sep}action=markRead&id=${encodeURIComponent(rid)}`, { method: "GET" })
         .then((res) => res.json())
         .then((data) => {
           console.log("[Mind.HQ Sync] markRead response:", data);
@@ -2902,24 +2899,78 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         badgeEl.hidden = items.length === 0;
       }
       if (!items || items.length === 0) {
-        gmailListEl.innerHTML = `<div class="empty-files">暫時沒有未讀項目。</div>`;
+        gmailListEl.innerHTML = `<div class="empty-files">目前沒有未讀資料。</div>`;
         return;
       }
-      gmailListEl.innerHTML = items.map((m) => {
-        const href = m.threadId && !String(m.threadId).startsWith("demo-")
-          ? `https://mail.google.com/mail/u/0/#inbox/${encodeURIComponent(m.threadId)}`
-          : "https://mail.google.com/mail/u/0/#inbox";
+      gmailListEl.innerHTML = items.map((m, idx) => {
+        const emailId = String(m.threadId || m.id || `gmail-${idx}`);
+        const href = m.url
+          ? m.url
+          : (m.threadId && !String(m.threadId).startsWith("demo-")
+              ? `https://mail.google.com/mail/u/0/#inbox/${encodeURIComponent(m.threadId)}`
+              : "https://mail.google.com/mail/u/0/#inbox");
         return `
-          <div class="du-card">
+          <div class="du-card" data-gmail-id="${escapeHtml(emailId)}">
             <div class="du-card-head">
               <span class="du-sender">${escapeHtml(m.from || "Gmail")}</span>
               <span class="du-time">${escapeHtml(m.time || "")}</span>
             </div>
             <strong class="du-subject">${escapeHtml(m.subject || "(無主旨)")}</strong>
-            <p class="du-snippet">${escapeHtml((m.snippet || "").slice(0, 120))}</p>
-            <a class="du-gmail-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">在 Gmail 打開 ↗</a>
+            <p class="du-snippet">${escapeHtml((m.snippet || "").slice(0, 100))}</p>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;">
+              <a class="du-gmail-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">在 Gmail 打開 ↗</a>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <button type="button" class="du-mark-btn" data-gmail-read="${escapeHtml(emailId)}">標記已讀</button>
+                <button type="button" class="du-mark-btn" data-gmail-trash="${escapeHtml(emailId)}" style="color:#f87171;border-color:rgba(248,113,113,0.35);">刪除</button>
+              </div>
+            </div>
           </div>`;
       }).join("");
+
+      const removeGmailLocal = (emailId) => {
+        if (Array.isArray(liveThreads)) {
+          liveThreads = liveThreads.filter((x, i) => String(x.threadId || x.id || `gmail-${i}`) !== emailId);
+          renderGmail(liveThreads, false);
+        } else {
+          const next = items.filter((x, i) => String(x.threadId || x.id || `gmail-${i}`) !== emailId);
+          renderGmail(next, isDemo);
+        }
+      };
+
+      gmailListEl.querySelectorAll("button[data-gmail-read]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const emailId = btn.dataset.gmailRead;
+          const syncUrl = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
+          if (syncUrl && !isDemo && !emailId.startsWith("demo-")) {
+            btn.disabled = true;
+            btn.textContent = "處理中...";
+            try {
+              const sep = syncUrl.includes("?") ? "&" : "?";
+              await fetch(`${syncUrl}${sep}action=markGmailRead&id=${encodeURIComponent(emailId)}`, { method: "GET" });
+            } catch (_e) {}
+          }
+          removeGmailLocal(emailId);
+          showToast("已標記 Gmail 為已讀");
+        });
+      });
+
+      gmailListEl.querySelectorAll("button[data-gmail-trash]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const emailId = btn.dataset.gmailTrash;
+          if (!window.confirm("確定要將此封郵件移至 Gmail 垃圾桶？")) return;
+          const syncUrl = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
+          if (syncUrl && !isDemo && !emailId.startsWith("demo-")) {
+            btn.disabled = true;
+            btn.textContent = "刪除中...";
+            try {
+              const sep = syncUrl.includes("?") ? "&" : "?";
+              await fetch(`${syncUrl}${sep}action=trashGmail&id=${encodeURIComponent(emailId)}`, { method: "GET" });
+            } catch (_e) {}
+          }
+          removeGmailLocal(emailId);
+          showToast("已移至 Gmail 垃圾桶");
+        });
+      });
     }
 
     function renderRoomsSummary() {
