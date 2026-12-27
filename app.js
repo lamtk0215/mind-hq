@@ -2406,7 +2406,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     const CAL_CAT_LABEL = {
       monthly: "每月交錢",
       yearly: "每年交錢",
-      meet: "約會／聚餐",
+      meet: "聚餐",
       other: "其他"
     };
 
