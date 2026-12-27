@@ -184,8 +184,8 @@
   <!-- Refined Dark Frosted-Glass Room Report Modal -->
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="report-drawer room-scene-modal" id="reportDrawer" aria-hidden="true" aria-label="專家房間筆記面板">
-    <div class="drawer-header scene-header">
-      <div class="drawer-title-group">
+    <div class="drawer-header scene-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div class="drawer-title-group" style="min-width:0;">
         <div class="drawer-code" id="drawerCode">3/F &middot; AI Lab</div>
         <div style="display:flex;align-items:center;gap:6px;">
           <h2 id="drawerTitle" title="點擊編輯房間名稱" style="cursor:pointer;">房間名稱</h2>
@@ -195,22 +195,24 @@
         </div>
         <p class="drawer-expert-name" id="drawerExpertName">駐守專家</p>
       </div>
-      <div class="room-view-toggle" role="group" aria-label="房間顯示模式">
-        <button type="button" class="rv-btn active" data-room-view="room">房間視圖</button>
-        <button type="button" class="rv-btn" data-room-view="list">清單視圖</button>
+      <div class="drawer-header-actions" style="display:flex;align-items:center;gap:12px;flex-shrink:0;">
+        <button type="button" id="wealthEnvelopeBtn" class="envelope-btn header-envelope-btn" hidden title="每日整合提示（未讀信封）" aria-label="每日整合提示">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <path d="M2 7l10 6 10-6" />
+          </svg>
+          <span class="env-badge" hidden>0</span>
+        </button>
+        <div class="room-view-toggle" role="group" aria-label="房間顯示模式">
+          <button type="button" class="rv-btn active" data-room-view="room">房間視圖</button>
+          <button type="button" class="rv-btn" data-room-view="list">清單視圖</button>
+        </div>
+        <button type="button" class="icon-btn close-drawer-btn" id="closeDrawerBtn" aria-label="關閉面板">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
       </div>
-      <button type="button" id="wealthEnvelopeBtn" class="envelope-btn header-envelope-btn" hidden title="每日整合提示（未讀信封）" aria-label="每日整合提示">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="2" y="4" width="20" height="16" rx="3" />
-          <path d="M2 7l10 6 10-6" />
-        </svg>
-        <span class="env-badge" hidden>0</span>
-      </button>
-      <button type="button" class="icon-btn close-drawer-btn" id="closeDrawerBtn" aria-label="關閉面板">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <path d="M18 6L6 18M6 6l12 12" />
-        </svg>
-      </button>
     </div>
 
     <!-- Interactive Room Interior View (Default) -->
