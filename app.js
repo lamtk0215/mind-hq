@@ -947,6 +947,17 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     const matchedFiles = [];
     const sortedFiles = [...room.files].sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 8);
 
+    const resolveMemoDriveUrl = (memo) => {
+      if (!memo || typeof memo !== "object") return "";
+      const direct = String(memo.url || memo.driveUrl || "").trim();
+      if (direct && direct !== "#" && !/^javascript:/i.test(direct)) return direct;
+      const id = String(memo.id || "").trim();
+      if (id && !/^(f-|mkt-memo-|note-|demo-|memo-)/i.test(id)) {
+        return `https://drive.google.com/file/d/${id}/view`;
+      }
+      return "";
+    };
+
     board.innerHTML = "";
     if (sortedFiles.length === 0) {
       board.innerHTML = `<div class="empty-files" style="grid-column:1/-1;">尚未貼上任何 Memo 便條紙</div>`;
@@ -955,6 +966,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         const deg = [-2, 1.5, -1, 2, -1.5][idx % 5];
         const isMatch = activeQuery && `${f.title} ${f.summary} ${f.type} ${(f.tags || []).join(" ")}`.toLowerCase().includes(activeQuery);
         if (isMatch) matchedFiles.push(f);
+        const memoUrl = resolveMemoDriveUrl(f);
         const note = document.createElement("button");
         note.type = "button";
         note.className = "memo-note" + (isMatch ? " search-match" : "");
@@ -964,7 +976,14 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
           <span class="memo-note-title">${escapeHtml(f.title)}</span>
           <span class="memo-note-date">${escapeHtml(f.date || "")}</span>
         `;
-        note.addEventListener("click", () => openArticleModal(room, f));
+        note.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (memoUrl) {
+            window.open(memoUrl, "_blank", "noopener,noreferrer");
+          } else {
+            showToast("此筆記尚未綁定 Google Drive 連結");
+          }
+        });
         board.appendChild(note);
       });
     }
