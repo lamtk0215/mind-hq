@@ -476,10 +476,46 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     return seed;
   }
 
-  function saveState(nextState = state) {
+  let cloudSaveTimer = null;
+  function scheduleCloudStateSave() {
+    const syncUrl = (safeGetStorage("mindhq_gas_sync_url") || "").trim();
+    if (!syncUrl) return;
+    if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(() => {
+      let readReportIds = [];
+      try {
+        const raw = safeGetStorage("mindhq_read_market_reports");
+        if (raw) readReportIds = JSON.parse(raw);
+      } catch (_e) {}
+      const payload = {
+        action: "save_state",
+        state: {
+          readReportIds: Array.isArray(readReportIds) ? readReportIds : [],
+          settings: {
+            showDesks: safeGetStorage("villa_show_desks") === "true"
+          },
+          focusMotto: state.focusMotto || { keyword: "", motto: "" },
+          focusLogbook: Array.isArray(state.focusLogbook) ? state.focusLogbook : [],
+          lastSync: state.lastSync
+        }
+      };
+      fetch(syncUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      }).catch(() => {
+        // Offline fallback: localStorage cache remains intact
+      });
+    }, 600);
+  }
+
+  function saveState(nextState = state, opts = {}) {
     state = nextState;
     state.lastSync = formatTimestamp(new Date());
     safeSetStorage(STORAGE_KEY, JSON.stringify(state));
+    if (!opts.fromCloud) {
+      scheduleCloudStateSave();
+    }
   }
 
   function formatTimestamp(date) {
@@ -1171,38 +1207,47 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       const spinePalette = ["#334a66", "#7a3b3e", "#9e8562", "#47545e", "#4d6448", "#5f4c69"];
       let changed = false;
 
-      // 0. readReportIds -> Cloud is Single Source of Truth (overwrite local cache)
-      if (Array.isArray(data.readReportIds)) {
+      // 0. readReportIds -> Cloud is Single Source of Truth (supports top-level or mindhq_state.json)
+      const cloudReadIds = Array.isArray(data.readReportIds)
+        ? data.readReportIds
+        : (data.state && Array.isArray(data.state.readReportIds) ? data.state.readReportIds : null);
+      if (cloudReadIds) {
         try {
-          localStorage.setItem(MARKET_READ_KEY, JSON.stringify(data.readReportIds.map(String)));
+          localStorage.setItem(MARKET_READ_KEY, JSON.stringify(cloudReadIds.map(String)));
         } catch (_e) {}
         changed = true;
       }
 
-      // 1. books -> update 知識書櫃
+      // 1. books -> update 知識書櫃 (preserve subfolder fileCount)
       if (Array.isArray(data.books)) {
         tradingRoom.books = data.books.map((b, i) => ({
           id: b.id || `mkt-bk-${i}-${Date.now()}`,
           title: String(b.title || b.name || "未命名書本"),
           url: String(b.url || ""),
           description: String(b.description || ""),
+          fileCount: typeof b.fileCount === "number" ? b.fileCount : (typeof b.count === "number" ? b.count : undefined),
           color: b.color || spinePalette[i % spinePalette.length]
         }));
         changed = true;
       }
 
-      // 2. memos -> display latest 6 cards on Memo wall
+      // 2. memos -> sort by last modified time descending, display latest 6 cards on Memo wall
       if (Array.isArray(data.memos)) {
-        const latest6 = data.memos.slice(0, 6).map((m, i) => ({
+        const sorted = [...data.memos].sort((a, b) => {
+          const ta = String(a.updatedAt || a.modifiedTime || a.date || "");
+          const tb = String(b.updatedAt || b.modifiedTime || b.date || "");
+          return tb.localeCompare(ta);
+        });
+        tradingRoom.files = sorted.slice(0, 6).map((m, i) => ({
           id: m.id || `mkt-memo-${i}-${m.date || ""}`,
           title: String(m.title || "未命名筆記"),
           type: m.type || "Note",
           date: m.date || todayDateStr(),
+          updatedAt: m.updatedAt || m.modifiedTime || m.date || "",
           url: String(m.url || ""),
           summary: String(m.summary || m.content || ""),
           tags: Array.isArray(m.tags) ? m.tags : []
         }));
-        tradingRoom.files = latest6;
         changed = true;
       }
 
@@ -1219,7 +1264,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       }
 
       if (changed) {
-        saveState();
+        saveState(state, { fromCloud: true });
         renderVilla();
         if (activeRoomId === "trading") {
           renderDrawerContent();
