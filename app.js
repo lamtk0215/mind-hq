@@ -2924,7 +2924,15 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
 
     function renderRoomsSummary() {
       if (!roomsListEl) return;
-      roomsListEl.innerHTML = state.rooms.map((r) => {
+      const orderedRooms = [...state.rooms].sort((a, b) => {
+        const aLatest = [...(a.files || [])].sort((x, y) => (y.date || "").localeCompare(x.date || ""))[0];
+        const bLatest = [...(b.files || [])].sort((x, y) => (y.date || "").localeCompare(x.date || ""))[0];
+        const aUnread = aLatest && aLatest.isRead !== true ? 1 : 0;
+        const bUnread = bLatest && bLatest.isRead !== true ? 1 : 0;
+        if (aUnread !== bUnread) return bUnread - aUnread;
+        return Number(a.floor || 99) - Number(b.floor || 99);
+      });
+      roomsListEl.innerHTML = orderedRooms.map((r) => {
         const sorted = [...(r.files || [])].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
         const latest = sorted[0];
         const isUnread = latest && latest.isRead !== true;
@@ -2946,6 +2954,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
           if (room && room.files && room.files.length > 0) {
             const sorted = [...room.files].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
             sorted[0].isRead = true;
+            if (sorted[0].id) markMarketReportRead(sorted[0].id);
             saveState();
             if (typeof window.refreshVillaUnreadBadge === "function") window.refreshVillaUnreadBadge();
           }
@@ -2960,6 +2969,9 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
           if (!room || !room.files || room.files.length === 0) return;
           const sorted = [...room.files].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
           sorted[0].isRead = sorted[0].isRead !== true;
+          if (sorted[0].isRead && sorted[0].id) {
+            markMarketReportRead(sorted[0].id);
+          }
           saveState();
           if (typeof window.refreshVillaUnreadBadge === "function") window.refreshVillaUnreadBadge();
           renderRoomsSummary();
@@ -2967,22 +2979,48 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       });
     }
 
-    async function fetchLiveGmail(url) {
+    const duGoSettingsBtn = document.getElementById("duGoSettingsBtn");
+    if (duGoSettingsBtn) {
+      duGoSettingsBtn.addEventListener("click", () => {
+        closeModal();
+        const settingsBtn = document.getElementById("toggleSettingsBtn");
+        const pop = document.getElementById("settingsPopover");
+        if (pop && pop.hidden && settingsBtn) settingsBtn.click();
+        const syncInput = document.getElementById("gasSyncUrlInput");
+        if (syncInput) setTimeout(() => syncInput.focus(), 60);
+      });
+    }
+
+    async function fetchLiveGmail(baseUrl) {
+      const url = baseUrl ? `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}action=unread` : "";
+      if (duGoSettingsBtn) duGoSettingsBtn.hidden = Boolean(url);
       if (!url) {
         liveThreads = null;
         if (isDemoMode && !hasValidGasSyncUrl()) {
           renderGmail(DEMO_GMAIL, true);
         } else {
           renderGmail([], false);
+          if (gmailListEl) {
+            gmailListEl.innerHTML = `<div class="empty-files">尚未設定 Google Apps Script Sync URL。請先前往右上角「設定」填寫網址。</div>`;
+          }
         }
         return;
       }
       try {
         const res = await fetch(url);
         const data = await res.json();
-        const list = Array.isArray(data) ? data : (data.items || data.threads || []);
-        liveThreads = list;
-        renderGmail(list, false);
+        const list = Array.isArray(data)
+          ? data
+          : (data.gmail || data.unread || data.items || data.threads || []);
+        liveThreads = list.map((m) => ({
+          threadId: m.threadId || m.id || "",
+          from: m.from || m.sender || "Gmail",
+          subject: m.subject || m.title || "(無主旨)",
+          time: m.time || m.date || "",
+          snippet: String(m.snippet || m.summary || "").slice(0, 100),
+          url: m.url || ""
+        }));
+        renderGmail(liveThreads, false);
       } catch (_) {
         showToast("無法讀取端點，目前保留現有狀態");
         renderGmail(Array.isArray(liveThreads) ? liveThreads : [], false);
@@ -2992,13 +3030,17 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     function openModal() {
       syncDemoToggleLabels();
       renderRoomsSummary();
-      if (gasInput) gasInput.value = state.gmailGasUrl || "";
-      if (state.gmailGasUrl) {
-        fetchLiveGmail(state.gmailGasUrl);
+      const syncUrl = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
+      if (duGoSettingsBtn) duGoSettingsBtn.hidden = Boolean(syncUrl);
+      if (syncUrl) {
+        fetchLiveGmail(syncUrl);
       } else if (isDemoMode && !hasValidGasSyncUrl()) {
         renderGmail(DEMO_GMAIL, true);
       } else {
         renderGmail([], false);
+        if (gmailListEl) {
+          gmailListEl.innerHTML = `<div class="empty-files">尚未設定 Google Apps Script Sync URL。請先前往右上角「設定」填寫網址。</div>`;
+        }
       }
       if (backdrop) backdrop.hidden = false;
       modal.hidden = false;

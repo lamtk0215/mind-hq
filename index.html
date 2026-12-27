@@ -623,17 +623,9 @@
       </div>
 
       <section class="du-panel" id="duGmailPanel">
-        <div class="du-auth-bar">
-          <button type="button" class="primary-btn du-connect-btn" id="duToggleConfigBtn">連結 Google 帳號讀取今日未讀</button>
+        <div class="du-auth-bar" style="justify-content:space-between;">
+          <button type="button" class="ghost-btn" id="duGoSettingsBtn" hidden style="padding:5px 11px;font-size:12px;">前往設定頁填寫 Sync URL</button>
           <button type="button" class="du-demo-pill" id="duStatusPill" style="cursor:pointer;">示範模式：關</button>
-        </div>
-        <div class="du-config-box" id="duConfigBox" hidden>
-          <label for="duGasUrlInput">私人 Google Apps Script 端點或 JSON URL（僅存本機 localStorage）</label>
-          <div class="du-config-row">
-            <input type="url" id="duGasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
-            <button type="button" class="primary-btn" id="duSaveGasBtn">儲存並讀取</button>
-          </div>
-          <small>預設不顯示示範資料；需要預覽可手動開啟「示範模式」。所有憑證均僅存於瀏覽器 localStorage。</small>
         </div>
         <div class="du-list" id="duGmailList"></div>
       </section>
@@ -726,7 +718,7 @@
   <!-- Minimal Toast Notification -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=20261227c"></script>
+  <script type="module" src="app.js?v=20261227d"></script>
   <script type="module">
     import { createVilla3D } from "./villa3d.js?v=20261226zl";
 
