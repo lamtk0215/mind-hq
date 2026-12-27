@@ -2957,7 +2957,6 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       gmailListEl.querySelectorAll("button[data-gmail-trash]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const emailId = btn.dataset.gmailTrash;
-          if (!window.confirm("確定要將此封郵件移至 Gmail 垃圾桶？")) return;
           const syncUrl = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
           if (syncUrl && !isDemo && !emailId.startsWith("demo-")) {
             btn.disabled = true;
