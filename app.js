@@ -2833,13 +2833,77 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     ];
 
     let liveThreads = null;
+    let isDemoMode = false;
+
+    function hasValidGasSyncUrl() {
+      const u = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
+      return u.startsWith("https://") || u.startsWith("http://");
+    }
+
+    function syncDemoToggleLabels() {
+      const settingsDemoBtn = document.getElementById("toggleDemoModeBtn");
+      const forcedOff = hasValidGasSyncUrl();
+      if (forcedOff) isDemoMode = false;
+      const activeText = isDemoMode ? "示範模式中（點擊退出）" : "示範模式：關";
+      if (settingsDemoBtn) {
+        settingsDemoBtn.textContent = forcedOff ? "示範模式：已停用（已連線 Drive）" : activeText;
+      }
+      if (statusPill) {
+        if (forcedOff || state.gmailGasUrl) {
+          statusPill.textContent = isDemoMode ? "示範模式中（點擊退出）" : "已連線";
+        } else {
+          statusPill.textContent = activeText;
+        }
+      }
+    }
+
+    function setDemoMode(next) {
+      if (next && hasValidGasSyncUrl()) {
+        isDemoMode = false;
+        syncDemoToggleLabels();
+        showToast("已連結 Google Drive，示範模式已強制關閉");
+        return;
+      }
+      isDemoMode = Boolean(next);
+      syncDemoToggleLabels();
+      if (isDemoMode) {
+        renderGmail(DEMO_GMAIL, true);
+        showToast("已開啟示範模式（不影響真實資料）");
+      } else {
+        if (state.gmailGasUrl) {
+          fetchLiveGmail(state.gmailGasUrl);
+        } else {
+          renderGmail([], false);
+        }
+        showToast("已退出示範模式");
+      }
+    }
+
+    const settingsDemoBtnEl = document.getElementById("toggleDemoModeBtn");
+    if (settingsDemoBtnEl) {
+      settingsDemoBtnEl.addEventListener("click", () => setDemoMode(!isDemoMode));
+    }
+    if (statusPill) {
+      statusPill.addEventListener("click", () => {
+        if (hasValidGasSyncUrl()) {
+          showToast("已連結 Google Drive，示範模式已強制關閉");
+          return;
+        }
+        setDemoMode(!isDemoMode);
+      });
+    }
+    syncDemoToggleLabels();
 
     function renderGmail(items, isDemo) {
       if (!gmailListEl) return;
-      if (statusPill) statusPill.textContent = isDemo ? "示範模式" : "已連線";
+      syncDemoToggleLabels();
       if (badgeEl) {
         badgeEl.textContent = String(items.length);
         badgeEl.hidden = items.length === 0;
+      }
+      if (!items || items.length === 0) {
+        gmailListEl.innerHTML = `<div class="empty-files">暫時沒有未讀項目。</div>`;
+        return;
       }
       gmailListEl.innerHTML = items.map((m) => {
         const href = m.threadId && !String(m.threadId).startsWith("demo-")
@@ -2868,7 +2932,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
           <div class="du-room-row" data-du-room="${escapeHtml(r.id)}">
             <div class="du-room-main" style="flex:1;cursor:pointer;">
               <span class="du-room-meta">${escapeHtml(r.floor)} · ${escapeHtml(r.expertName)}</span>
-              <strong>${escapeHtml(latest ? latest.title : "尚無最新報告")}</strong>
+              <strong>${escapeHtml(latest ? latest.title : "目前沒有資料")}</strong>
               <small>${escapeHtml(latest ? latest.date : "點擊進入房間新增")}</small>
             </div>
             ${latest ? `<button type="button" class="du-mark-btn" data-toggle-room-read="${escapeHtml(r.id)}">${isUnread ? "標記已讀" : "標記未讀"}</button>` : ""}
@@ -2906,7 +2970,11 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     async function fetchLiveGmail(url) {
       if (!url) {
         liveThreads = null;
-        renderGmail(DEMO_GMAIL, true);
+        if (isDemoMode && !hasValidGasSyncUrl()) {
+          renderGmail(DEMO_GMAIL, true);
+        } else {
+          renderGmail([], false);
+        }
         return;
       }
       try {
@@ -2916,18 +2984,21 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         liveThreads = list;
         renderGmail(list, false);
       } catch (_) {
-        showToast("無法讀取端點，已切回示範模式");
-        renderGmail(DEMO_GMAIL, true);
+        showToast("無法讀取端點，目前保留現有狀態");
+        renderGmail(Array.isArray(liveThreads) ? liveThreads : [], false);
       }
     }
 
     function openModal() {
+      syncDemoToggleLabels();
       renderRoomsSummary();
       if (gasInput) gasInput.value = state.gmailGasUrl || "";
       if (state.gmailGasUrl) {
         fetchLiveGmail(state.gmailGasUrl);
-      } else {
+      } else if (isDemoMode && !hasValidGasSyncUrl()) {
         renderGmail(DEMO_GMAIL, true);
+      } else {
+        renderGmail([], false);
       }
       if (backdrop) backdrop.hidden = false;
       modal.hidden = false;
@@ -2948,8 +3019,10 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       saveGasBtn.addEventListener("click", () => {
         state.gmailGasUrl = gasInput.value.trim();
         saveState();
+        if (state.gmailGasUrl) isDemoMode = false;
+        syncDemoToggleLabels();
         fetchLiveGmail(state.gmailGasUrl);
-        showToast(state.gmailGasUrl ? "已儲存私人端點並讀取未讀郵件" : "已清除端點，切回示範模式");
+        showToast(state.gmailGasUrl ? "已儲存私人端點並讀取未讀郵件" : "已清除私人端點");
       });
     }
 

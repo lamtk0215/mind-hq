@@ -154,6 +154,7 @@
     </div>
     <div class="popover-section popover-actions">
       <button type="button" class="ghost-btn" id="toggleDesksBtn">顯示辦公枱</button>
+      <button type="button" class="ghost-btn" id="toggleDemoModeBtn">示範模式：關</button>
       <button type="button" class="ghost-btn" id="openSyncModalBtn">Markdown 同步</button>
       <button type="button" class="ghost-btn" id="exportJsonBtn">匯出 JSON</button>
       <button type="button" class="ghost-btn" id="importJsonBtn">匯入 JSON</button>
@@ -624,7 +625,7 @@
       <section class="du-panel" id="duGmailPanel">
         <div class="du-auth-bar">
           <button type="button" class="primary-btn du-connect-btn" id="duToggleConfigBtn">連結 Google 帳號讀取今日未讀</button>
-          <span class="du-demo-pill" id="duStatusPill">示範模式</span>
+          <button type="button" class="du-demo-pill" id="duStatusPill" style="cursor:pointer;">示範模式：關</button>
         </div>
         <div class="du-config-box" id="duConfigBox" hidden>
           <label for="duGasUrlInput">私人 Google Apps Script 端點或 JSON URL（僅存本機 localStorage）</label>
@@ -632,7 +633,7 @@
             <input type="url" id="duGasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
             <button type="button" class="primary-btn" id="duSaveGasBtn">儲存並讀取</button>
           </div>
-          <small>未填寫前只顯示 2 條示範資料，絕不寫死任何真實郵件至 GitHub。</small>
+          <small>預設不顯示示範資料；需要預覽可手動開啟「示範模式」。所有憑證均僅存於瀏覽器 localStorage。</small>
         </div>
         <div class="du-list" id="duGmailList"></div>
       </section>
@@ -725,7 +726,7 @@
   <!-- Minimal Toast Notification -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=20261227b"></script>
+  <script type="module" src="app.js?v=20261227c"></script>
   <script type="module">
     import { createVilla3D } from "./villa3d.js?v=20261226zl";
 
