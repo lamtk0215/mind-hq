@@ -1215,12 +1215,15 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         changed = true;
       }
 
-      // 1. books -> update 知識書櫃 (preserve subfolder fileCount)
+      // 1. books -> update 知識書櫃 (preserve subfolder fileCount & Drive URL)
       if (Array.isArray(data.books)) {
         tradingRoom.books = data.books.map((b, i) => ({
           id: b.id || `mkt-bk-${i}-${Date.now()}`,
           title: String(b.title || b.name || "未命名書本"),
-          url: String(b.url || ""),
+          url: resolveBookDriveUrl(b),
+          driveUrl: b.driveUrl ? String(b.driveUrl).trim() : "",
+          folderUrl: b.folderUrl ? String(b.folderUrl).trim() : "",
+          folderId: b.folderId ? String(b.folderId).trim() : "",
           description: String(b.description || ""),
           fileCount: typeof b.fileCount === "number" ? b.fileCount : (typeof b.count === "number" ? b.count : undefined),
           color: b.color || spinePalette[i % spinePalette.length]
@@ -2283,8 +2286,14 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     if (bookBackdrop) bookBackdrop.addEventListener("click", closeBookModal);
     if (bookOpenLinkBtn) {
       bookOpenLinkBtn.addEventListener("click", () => {
-        const u = document.getElementById("bookUrlInput").value.trim();
-        if (u) window.open(u, "_blank", "noopener,noreferrer");
+        const inputVal = document.getElementById("bookUrlInput").value.trim();
+        const fallback = editingBookCtx && editingBookCtx.book ? resolveBookDriveUrl(editingBookCtx.book) : "";
+        const targetUrl = inputVal || fallback;
+        if (targetUrl) {
+          window.open(targetUrl, "_blank", "noopener,noreferrer");
+        } else {
+          showToast("此書本尚未同步到 Google Drive 連結");
+        }
       });
     }
     document.querySelectorAll(".book-color-swatch").forEach((sw) => {
@@ -2304,13 +2313,14 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
           const newName = title;
           const roomCode = room.floor || "";
           book.title = newName;
-          book.url = url;
+          // Preserve existing synced Drive URL if input is left blank
+          book.url = url || resolveBookDriveUrl(book);
           book.description = description;
           book.color = selectedBookColor;
           saveState();
           renderRoomInterior(room);
           closeBookModal();
-          showToast("已更新書本設定（localStorage）");
+          showToast("已更新書本設定");
           const syncUrl = getGasSyncUrl();
           if (syncUrl && oldName && newName && oldName !== newName) {
             console.log("[Mind.HQ Sync] rename_book sent:", roomCode, oldName, "->", newName);
@@ -2325,7 +2335,13 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
               })
             })
               .then((res) => res.json())
-              .then((data) => console.log("[Mind.HQ Sync] rename_book response:", data))
+              .then((data) => {
+                console.log("[Mind.HQ Sync] rename_book response:", data);
+                if (applyBookDriveMeta(book, data)) {
+                  saveState(state, { fromCloud: true });
+                  if (activeRoomId === room.id) renderRoomInterior(room);
+                }
+              })
               .catch((err) => console.warn("[Mind.HQ Sync] rename_book error:", err));
           }
           return;
@@ -2333,17 +2349,18 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
           if (!Array.isArray(room.books)) room.books = [];
           const roomCode = room.floor || "";
           const bookName = title;
-          room.books.push({
+          const newBook = {
             id: `bk-${Date.now()}`,
             title: bookName,
             url,
             description,
             color: selectedBookColor
-          });
+          };
+          room.books.push(newBook);
           saveState();
           renderRoomInterior(room);
           closeBookModal();
-          showToast("已新增書本至本機書櫃");
+          showToast("已新增書本至書櫃");
           const syncUrl = getGasSyncUrl();
           if (syncUrl && bookName) {
             console.log("[Mind.HQ Sync] create_book sent:", roomCode, bookName);
@@ -2357,7 +2374,13 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
               })
             })
               .then((res) => res.json())
-              .then((data) => console.log("[Mind.HQ Sync] create_book response:", data))
+              .then((data) => {
+                console.log("[Mind.HQ Sync] create_book response:", data);
+                if (applyBookDriveMeta(newBook, data)) {
+                  saveState(state, { fromCloud: true });
+                  if (activeRoomId === room.id) renderRoomInterior(room);
+                }
+              })
               .catch((err) => console.warn("[Mind.HQ Sync] create_book error:", err));
           }
           return;
