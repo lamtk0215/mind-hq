@@ -790,10 +790,11 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     if (!shelf || !board) return;
     if (selPanel) selPanel.hidden = true;
 
-    // Wealth HQ glowing unread envelope (always pinned at top-right header)
+    // Wealth HQ & Markets (trading) glowing unread envelope (pinned at top-right header)
     if (envBtn) {
       const isWealth = room.id === "wealth";
-      envBtn.hidden = !isWealth;
+      const isMarkets = room.id === "trading";
+      envBtn.hidden = !(isWealth || isMarkets);
       if (isWealth) {
         const unreadCount = (state.wealthInbox || []).filter((it) => !it.done).length;
         envBtn.classList.toggle("has-unread", unreadCount > 0);
@@ -802,7 +803,19 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
           badge.textContent = String(unreadCount);
           badge.hidden = unreadCount === 0;
         }
-        envBtn.onclick = () => openEnvelopeModal();
+        envBtn.onclick = () => openEnvelopeModal("wealth");
+      } else if (isMarkets) {
+        const readSet = getReadMarketReportIds();
+        const reports = Array.isArray(state.marketReports) ? state.marketReports : [];
+        const unreadCount = reports.filter((rep, idx) => !readSet.has(getMarketReportId(rep, idx))).length;
+        envBtn.classList.toggle("has-unread", unreadCount > 0);
+        const badge = envBtn.querySelector(".env-badge");
+        if (badge) {
+          badge.textContent = String(unreadCount);
+          badge.hidden = unreadCount === 0;
+          badge.style.background = "#f97316";
+        }
+        envBtn.onclick = () => openEnvelopeModal("trading");
       }
     }
 
@@ -1086,12 +1099,120 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
   }
 
   /* =========================================================
-     Wealth HQ Unread Envelope Modal (Daily Consolidated Digest)
+     Markets Room (?room=markets) Sync & Read Report Tracking
      ========================================================= */
-  function openEnvelopeModal() {
+  const MARKET_READ_KEY = "mindhq_read_market_reports";
+  let envelopeModalMode = "wealth";
+
+  function getMarketReportId(rep, idx) {
+    if (rep && rep.id != null && String(rep.id).trim() !== "") return String(rep.id).trim();
+    if (rep && rep.url) return String(rep.url).trim();
+    return `mkt-rep-${idx}-${rep && rep.title ? rep.title : "item"}`;
+  }
+
+  function getReadMarketReportIds() {
+    try {
+      const raw = localStorage.getItem(MARKET_READ_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return new Set(arr.map(String));
+      }
+    } catch (_e) {}
+    return new Set();
+  }
+
+  function markMarketReportRead(id) {
+    const set = getReadMarketReportIds();
+    set.add(String(id));
+    try {
+      localStorage.setItem(MARKET_READ_KEY, JSON.stringify([...set]));
+    } catch (_e) {}
+  }
+
+  async function fetchMarketsRoomData() {
+    const syncUrl = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
+    if (!syncUrl) return;
+    const sep = syncUrl.includes("?") ? "&" : "?";
+    const url = `${syncUrl}${sep}room=markets`;
+    try {
+      const res = await fetch(url, { method: "GET" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || typeof data !== "object") return;
+      const tradingRoom = state.rooms.find((r) => r.id === "trading");
+      if (!tradingRoom) return;
+
+      const spinePalette = ["#334a66", "#7a3b3e", "#9e8562", "#47545e", "#4d6448", "#5f4c69"];
+      let changed = false;
+
+      // 1. books -> update 知識書櫃
+      if (Array.isArray(data.books)) {
+        tradingRoom.books = data.books.map((b, i) => ({
+          id: b.id || `mkt-bk-${i}-${Date.now()}`,
+          title: String(b.title || b.name || "未命名書本"),
+          url: String(b.url || ""),
+          description: String(b.description || ""),
+          color: b.color || spinePalette[i % spinePalette.length]
+        }));
+        changed = true;
+      }
+
+      // 2. memos -> display latest 6 cards on Memo wall
+      if (Array.isArray(data.memos)) {
+        const latest6 = data.memos.slice(0, 6).map((m, i) => ({
+          id: m.id || `mkt-memo-${i}-${m.date || ""}`,
+          title: String(m.title || "未命名筆記"),
+          type: m.type || "Note",
+          date: m.date || todayDateStr(),
+          url: String(m.url || ""),
+          summary: String(m.summary || m.content || ""),
+          tags: Array.isArray(m.tags) ? m.tags : []
+        }));
+        tradingRoom.files = latest6;
+        changed = true;
+      }
+
+      // 3. reports -> bind to top-right envelope icon
+      if (Array.isArray(data.reports)) {
+        state.marketReports = data.reports.map((r, i) => ({
+          id: getMarketReportId(r, i),
+          title: String(r.title || r.name || "市場報告"),
+          date: String(r.date || ""),
+          summary: String(r.summary || ""),
+          url: String(r.url || "")
+        }));
+        changed = true;
+      }
+
+      if (changed) {
+        saveState();
+        renderVilla();
+        if (activeRoomId === "trading") {
+          renderDrawerContent();
+        }
+        if (!document.getElementById("envelopeModal").hidden && envelopeModalMode === "trading") {
+          renderEnvelopeModal();
+        }
+      }
+    } catch (err) {
+      console.warn("[Mind.HQ Sync] ?room=markets fetch error:", err);
+    }
+  }
+
+  /* =========================================================
+     Wealth HQ & Markets Unread Envelope Modal
+     ========================================================= */
+  function openEnvelopeModal(mode = "wealth") {
+    envelopeModalMode = mode;
     const modal = document.getElementById("envelopeModal");
     const backdrop = document.getElementById("envelopeModalBackdrop");
     if (!modal || !backdrop) return;
+    const titleEl = document.getElementById("envelopeModalTitle");
+    if (titleEl) {
+      titleEl.textContent = mode === "trading"
+        ? "市場報告 · Markets"
+        : "每日整合提示 · Wealth HQ";
+    }
     renderEnvelopeModal();
     backdrop.hidden = false;
     modal.hidden = false;
@@ -1107,9 +1228,52 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
   }
 
   function renderEnvelopeModal() {
+    const reportBox = document.getElementById("envReportShortcut");
+    const listEl = document.getElementById("envChecklist");
+
+    if (envelopeModalMode === "trading") {
+      if (reportBox) reportBox.innerHTML = "";
+      if (!listEl) return;
+      const reports = Array.isArray(state.marketReports) ? state.marketReports : [];
+      const readSet = getReadMarketReportIds();
+      if (reports.length === 0) {
+        listEl.innerHTML = `<div class="empty-files">目前尚未有市場報告。</div>`;
+        return;
+      }
+      listEl.innerHTML = reports.map((rep, idx) => {
+        const rid = getMarketReportId(rep, idx);
+        const isRead = readSet.has(rid);
+        return `
+          <button type="button" class="inbox-row ${isRead ? "is-done" : ""}" data-mkt-rep-id="${escapeHtml(rid)}" data-mkt-rep-url="${escapeHtml(rep.url || "")}" style="width:100%;text-align:left;background:transparent;border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 12px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                ${!isRead ? `<span style="width:8px;height:8px;border-radius:50%;background:#f97316;flex-shrink:0;"></span>` : ""}
+                <strong style="font-size:13px;color:${isRead ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.95)"};word-break:break-word;">${escapeHtml(rep.title)}</strong>
+              </div>
+              ${rep.date ? `<div style="font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;">${escapeHtml(rep.date)}</div>` : ""}
+            </div>
+            <span style="font-size:11px;color:rgba(230,203,153,0.85);flex-shrink:0;">${isRead ? "已讀" : "開啟 →"}</span>
+          </button>
+        `;
+      }).join("");
+      listEl.querySelectorAll("button[data-mkt-rep-id]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const rid = btn.dataset.mktRepId;
+          const url = (btn.dataset.mktRepUrl || "").trim();
+          markMarketReportRead(rid);
+          renderEnvelopeModal();
+          const room = state.rooms.find((r) => r.id === activeRoomId);
+          if (room) renderRoomInterior(room);
+          if (url) {
+            window.open(url, "_blank", "noopener,noreferrer");
+          }
+        });
+      });
+      return;
+    }
+
     const wealthRoom = state.rooms.find((r) => r.id === "wealth");
     const reportBook = wealthRoom && wealthRoom.books ? wealthRoom.books.find((b) => b.id === "w-report") : null;
-    const reportBox = document.getElementById("envReportShortcut");
     if (reportBox) {
       if (reportBook && reportBook.url && reportBook.url.trim()) {
         reportBox.innerHTML = `<a href="${escapeHtml(reportBook.url.trim())}" target="_blank" rel="noopener noreferrer" class="primary-btn" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;width:100%;">開啟今日 Report 資料夾 →</a>`;
@@ -1125,7 +1289,6 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
       }
     }
 
-    const listEl = document.getElementById("envChecklist");
     if (!listEl) return;
     const items = state.wealthInbox || [];
     if (items.length === 0) {
@@ -1213,6 +1376,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     hideFileFormView();
     renderDrawerContent();
     renderQuickDock();
+    if (roomId === "trading") fetchMarketsRoomData();
     document.getElementById("drawerBackdrop").hidden = false;
     const drawer = document.getElementById("reportDrawer");
     drawer.classList.add("open");
