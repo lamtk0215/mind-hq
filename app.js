@@ -2617,7 +2617,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
               ${ev.note ? `<small>${escapeHtml(ev.note)}</small>` : ""}
             </div>
             <div class="cal-ev-actions">
-              <a class="cal-gcal-link" href="${escapeHtml(buildGoogleCalUrl(ev))}" target="_blank" rel="noopener noreferrer">加入 Google</a>
+              <a class="cal-gcal-link${ev.addedToGoogle ? " is-added" : ""}" data-cal-gcal="${escapeHtml(ev.id)}" href="${escapeHtml(buildGoogleCalUrl(ev))}" target="_blank" rel="noopener noreferrer">${ev.addedToGoogle ? "✓ 已加入" : "加入 Google"}</a>
               <button type="button" class="icon-btn cal-edit-btn" data-cal-edit="${escapeHtml(ev.id)}" aria-label="編輯">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               </button>
@@ -2654,6 +2654,17 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
             state.calendarEvents = (state.calendarEvents || []).filter((e) => e.id !== id);
             saveState();
             renderCalendar();
+          });
+        });
+        listEl.querySelectorAll("a[data-cal-gcal]").forEach((lnk) => {
+          lnk.addEventListener("click", () => {
+            const ev = (state.calendarEvents || []).find((e) => e.id === lnk.dataset.calGcal);
+            if (ev && !ev.addedToGoogle) {
+              ev.addedToGoogle = true;
+              saveState();
+              lnk.classList.add("is-added");
+              lnk.textContent = "✓ 已加入";
+            }
           });
         });
       }

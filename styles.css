@@ -4453,3 +4453,42 @@ body[data-theme="night"] .aurora-overlay {
   border-color: rgba(255, 255, 255, 0.22);
   background-color: rgba(255, 255, 255, 0.06);
 }
+
+/* Calendar modal spacing & scrollable daily events polish */
+#calendarModal .cal-grid {
+  gap: 4px;
+}
+
+#calendarModal .cal-cell {
+  padding: 5px 2px;
+  min-height: 36px;
+}
+
+#calDayEvents {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 20px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.28) rgba(255, 255, 255, 0.05);
+}
+
+#calDayEvents::-webkit-scrollbar {
+  width: 6px;
+}
+
+#calDayEvents::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 999px;
+}
+
+#calDayEvents::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+}
+
+.cal-gcal-link.is-added {
+  color: #86efac;
+  border-color: rgba(134, 239, 172, 0.38);
+  background: rgba(52, 211, 153, 0.12);
+}
