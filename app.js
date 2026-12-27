@@ -2431,13 +2431,15 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
           showToast("已更新書本設定");
           const syncUrl = getGasSyncUrl();
           if (syncUrl && oldName && newName && oldName !== newName) {
-            console.log("[Mind.HQ Sync] rename_book sent:", roomCode, oldName, "->", newName);
+            const folderId = book.folderId ? String(book.folderId).trim() : "";
+            console.log("[Mind.HQ Sync] rename_book sent:", roomCode, oldName, "->", newName, "folderId:", folderId);
             fetch(syncUrl, {
               method: "POST",
               headers: { "Content-Type": "text/plain;charset=utf-8" },
               body: JSON.stringify({
                 action: "rename_book",
                 code: roomCode,
+                folderId,
                 oldName,
                 newName
               })
@@ -2445,6 +2447,10 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
               .then((res) => res.json())
               .then((data) => {
                 console.log("[Mind.HQ Sync] rename_book response:", data);
+                if (data && data.ok === false) {
+                  showToast(data.error || "改名失敗：找不到原本的資料夾");
+                  return;
+                }
                 if (applyBookDriveMeta(book, data)) {
                   saveState(state, { fromCloud: true });
                   if (activeRoomId === room.id) renderRoomInterior(room);
