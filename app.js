@@ -1055,11 +1055,15 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     if (!modal || !backdrop) return;
     document.getElementById("bookModalTitle").textContent = book ? "編輯書本 / 綁定 Google Drive 連結" : "新增書本 / 資料夾";
     document.getElementById("bookTitleInput").value = book ? (book.title || "") : "";
-    document.getElementById("bookUrlInput").value = book ? (book.url || "") : "";
+    const resolvedUrl = book ? resolveBookDriveUrl(book) : "";
+    if (book && resolvedUrl && !book.url) {
+      book.url = resolvedUrl;
+    }
+    document.getElementById("bookUrlInput").value = resolvedUrl;
     document.getElementById("bookDescInput").value = book ? (book.description || "") : "";
     syncBookColorSwatches(book && book.color ? book.color : "#334a66");
     const openLinkBtn = document.getElementById("bookOpenLinkBtn");
-    if (openLinkBtn) openLinkBtn.hidden = !(book && book.url && book.url.trim());
+    if (openLinkBtn) openLinkBtn.hidden = !book;
     backdrop.hidden = false;
     modal.hidden = false;
   }
@@ -1278,6 +1282,66 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     }
   }
 
+  async function syncRoom(roomId) {
+    const syncUrl = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
+    if (!syncUrl) return;
+    const room = state.rooms.find((r) => r.id === roomId);
+    if (!room || !room.floor) return;
+    const sep = syncUrl.includes("?") ? "&" : "?";
+    const url = `${syncUrl}${sep}room=${encodeURIComponent(room.floor)}`;
+    try {
+      const res = await fetch(url, { method: "GET" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || typeof data !== "object") return;
+      if (!Array.isArray(data.books)) return;
+
+      const spinePalette = ["#334a66", "#7a3b3e", "#9e8562", "#47545e", "#4d6448", "#5f4c69"];
+      const existingByTitle = new Map(
+        (room.books || []).map((bk) => [String(bk.title || "").trim().toLowerCase(), bk])
+      );
+
+      room.books = data.books.map((b, i) => {
+        const title = String(b.title || b.name || "未命名書本");
+        const prev = existingByTitle.get(title.trim().toLowerCase()) || {};
+        const resolvedUrl = resolveBookDriveUrl(b) || resolveBookDriveUrl(prev);
+        return {
+          ...prev,
+          id: b.id || prev.id || `${room.floor}-bk-${i}-${Date.now()}`,
+          title,
+          url: resolvedUrl,
+          driveUrl: (b.driveUrl ? String(b.driveUrl).trim() : "") || (prev.driveUrl || ""),
+          folderUrl: (b.folderUrl ? String(b.folderUrl).trim() : "") || (prev.folderUrl || ""),
+          folderId: (b.folderId ? String(b.folderId).trim() : "") || (prev.folderId || ""),
+          description: b.description !== undefined ? String(b.description || "") : (prev.description || ""),
+          fileCount: typeof b.fileCount === "number"
+            ? b.fileCount
+            : (typeof b.count === "number" ? b.count : prev.fileCount),
+          color: b.color || prev.color || spinePalette[i % spinePalette.length]
+        };
+      });
+
+      saveState(state, { fromCloud: true });
+      if (activeRoomId === roomId) {
+        renderDrawerContent();
+      }
+      if (editingBookCtx && editingBookCtx.room && editingBookCtx.room.id === roomId && editingBookCtx.book) {
+        const updatedBook = room.books.find(
+          (bk) => String(bk.title || "").trim().toLowerCase() === String(editingBookCtx.book.title || "").trim().toLowerCase()
+        );
+        if (updatedBook) {
+          editingBookCtx.book = updatedBook;
+          const urlInput = document.getElementById("bookUrlInput");
+          if (urlInput && !urlInput.value.trim()) {
+            urlInput.value = resolveBookDriveUrl(updatedBook);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn(`[Mind.HQ Sync] ?room=${room.floor} fetch error:`, err);
+    }
+  }
+
   /* =========================================================
      Wealth HQ & Markets Unread Envelope Modal
      ========================================================= */
@@ -1455,7 +1519,11 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
     hideFileFormView();
     renderDrawerContent();
     renderQuickDock();
-    if (roomId === "trading") fetchMarketsRoomData();
+    if (roomId === "trading") {
+      fetchMarketsRoomData();
+    } else {
+      syncRoom(roomId);
+    }
     document.getElementById("drawerBackdrop").hidden = false;
     const drawer = document.getElementById("reportDrawer");
     drawer.classList.add("open");
@@ -2292,7 +2360,8 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
         if (targetUrl) {
           window.open(targetUrl, "_blank", "noopener,noreferrer");
         } else {
-          showToast("此書本尚未同步到 Google Drive 連結");
+          console.log("[Mind.HQ Book Debug] Missing Google Drive URL for book:", editingBookCtx ? editingBookCtx.book : null);
+          showToast("找不到此書本的 Google Drive 連結");
         }
       });
     }
