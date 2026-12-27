@@ -2670,21 +2670,90 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261226q";
           });
         });
         listEl.querySelectorAll(".cal-del-btn").forEach((del) => {
-          del.addEventListener("click", () => {
+          del.addEventListener("click", async () => {
             const id = del.dataset.calDel;
+            const target = (state.calendarEvents || []).find((e) => e.id === id);
+            const syncUrl = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
+            if (target && target.googleEventId && syncUrl) {
+              del.disabled = true;
+              try {
+                const res = await fetch(syncUrl, {
+                  method: "POST",
+                  headers: { "Content-Type": "text/plain;charset=utf-8" },
+                  body: JSON.stringify({
+                    action: "delete_calendar_event",
+                    googleEventId: target.googleEventId
+                  })
+                });
+                const data = await res.json();
+                console.log("[Mind.HQ Sync] delete_calendar_event response:", data);
+                showToast("已從 Google Calendar 刪除");
+              } catch (err) {
+                console.warn("[Mind.HQ Sync] delete_calendar_event error:", err);
+                showToast("已移除本地紀錄（Google Calendar 同步失敗）");
+              }
+            }
             state.calendarEvents = (state.calendarEvents || []).filter((e) => e.id !== id);
             saveState();
             renderCalendar();
           });
         });
         listEl.querySelectorAll("a[data-cal-gcal]").forEach((lnk) => {
-          lnk.addEventListener("click", () => {
-            const ev = (state.calendarEvents || []).find((e) => e.id === lnk.dataset.calGcal);
-            if (ev && !ev.addedToGoogle) {
-              ev.addedToGoogle = true;
-              saveState();
-              lnk.classList.add("is-added");
-              lnk.textContent = "✓ 已加入";
+          lnk.addEventListener("click", async (e) => {
+            const ev = (state.calendarEvents || []).find((item) => item.id === lnk.dataset.calGcal);
+            if (!ev) return;
+            const syncUrl = (localStorage.getItem("mindhq_gas_sync_url") || "").trim();
+            if (!syncUrl) {
+              if (!ev.addedToGoogle) {
+                ev.addedToGoogle = true;
+                saveState();
+                lnk.classList.add("is-added");
+                lnk.textContent = "✓ 已加入";
+              }
+              return;
+            }
+            // Two-way sync via Google Apps Script doPost
+            e.preventDefault();
+            if (ev.googleEventId || ev.addedToGoogle) {
+              showToast("此日程已加入 Google Calendar");
+              return;
+            }
+            lnk.textContent = "同步中...";
+            lnk.style.pointerEvents = "none";
+            try {
+              const payload = {
+                action: "add_calendar_event",
+                title: ev.title,
+                date: ev.date,
+                time: ev.time || "",
+                remark: ev.note || "",
+                recurrence: ev.recur || defaultRecurForCat(normalizeCalCat(ev.cat))
+              };
+              console.log("[Mind.HQ Sync] add_calendar_event sent:", payload);
+              const res = await fetch(syncUrl, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify(payload)
+              });
+              const data = await res.json();
+              console.log("[Mind.HQ Sync] add_calendar_event response:", data);
+              if (data && (data.ok === true || data.googleEventId)) {
+                if (data.googleEventId) ev.googleEventId = String(data.googleEventId);
+                ev.addedToGoogle = true;
+                saveState();
+                lnk.classList.add("is-added");
+                lnk.textContent = "✓ 已加入";
+                showToast("已同步加入 Google Calendar");
+              } else {
+                lnk.textContent = "加入 Google";
+                showToast("加入 Google Calendar 失敗");
+              }
+            } catch (err) {
+              console.warn("[Mind.HQ Sync] add_calendar_event error:", err);
+              lnk.textContent = "加入 Google";
+              showToast("連線失敗，請稍後再試");
+            } finally {
+              lnk.style.pointerEvents = "";
             }
           });
         });
