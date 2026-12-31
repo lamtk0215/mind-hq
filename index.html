@@ -689,12 +689,27 @@
       <div id="fyGoalsPanel">
         <div class="bingo-top-bar">
           <div class="bingo-stats" id="bingoStatsText">已完成 0 / 25 格 · Bingo 0 條</div>
-          <div class="bingo-mode-toggle" role="group" aria-label="操作模式">
-            <button type="button" class="bingo-mode-btn active" data-bingo-mode="check">點擊圈起</button>
-            <button type="button" class="bingo-mode-btn" data-bingo-mode="edit">編輯文字</button>
-          </div>
         </div>
         <div class="bingo-grid" id="bingoGrid" aria-label="5×5 Bingo 目標網格"></div>
+        <form class="bingo-edit-sheet" id="bingoEditForm" hidden>
+          <div class="bingo-edit-sheet-head">
+            <span id="bingoEditTitle">編輯目標</span>
+            <button type="button" class="icon-btn" id="bingoEditCancelBtn" aria-label="取消編輯">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <input type="text" id="bingoEditText" class="popover-input" placeholder="輸入目標內容（留空清除）" />
+          <div class="bingo-freq-row" role="group" aria-label="目標週期">
+            <button type="button" class="bingo-freq-btn active" data-freq="once">一次性</button>
+            <button type="button" class="bingo-freq-btn" data-freq="daily">每日</button>
+            <button type="button" class="bingo-freq-btn" data-freq="weekly">每週</button>
+            <button type="button" class="bingo-freq-btn" data-freq="monthly">每月</button>
+          </div>
+          <div class="modal-actions" style="margin-top:8px;">
+            <button type="button" class="ghost-btn" id="bingoEditCloseBtn">取消</button>
+            <button type="submit" class="primary-btn">儲存</button>
+          </div>
+        </form>
       </div>
       <div id="fyBoardPanel" hidden style="text-align:center;padding:24px 8px;">
         <p style="font-size:13px;color:rgba(255,255,255,0.75);margin-bottom:14px;">所有圖片與文字信念卡均只存於瀏覽器本地 IndexedDB，預設空白範本。</p>
