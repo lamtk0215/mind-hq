@@ -4812,3 +4812,40 @@ select option {
 .bingo-cell.is-max {
   border-color: rgba(212, 175, 110, 0.85);
 }
+
+/* Bingo per-cell dot count picker (1 / 4 / 7 / 12) */
+.bingo-dots-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.bingo-dots-picker-label {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.65);
+  margin-right: auto;
+}
+
+.bingo-steps-btn {
+  min-width: 36px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bingo-steps-btn.active {
+  background: rgba(212, 175, 110, 0.25);
+  border-color: rgba(212, 175, 110, 0.85);
+  color: #f9e3b8;
+}
+
+.bingo-dots-row {
+  max-width: calc(100% - 26px);
+  flex-wrap: wrap;
+}

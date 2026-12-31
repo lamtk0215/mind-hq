@@ -3838,11 +3838,11 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
     const fyForm = document.getElementById("fyAddForm");
     const fyOpenBoard = document.getElementById("fyOpenCorkboardBtn");
 
-    // 5×5 Bingo Grid — Option C: minimal gold ring + 7 mini progress dots + red dot 52-week counter
-    const BINGO_MAX_STEPS = 7;
+    // 5×5 Bingo Grid — Option C: minimal gold ring + configurable mini dots (1/4/7/12) + red dot 52-week counter
+    const BINGO_DEFAULT_STEPS = 7;
     const BINGO_MAX_ROUNDS = 52;
     if (!Array.isArray(state.bingoGrid) || state.bingoGrid.length !== 25) {
-      state.bingoGrid = Array.from({ length: 25 }, () => ({ text: "", step: 0, rounds: 0 }));
+      state.bingoGrid = Array.from({ length: 25 }, () => ({ text: "", step: 0, rounds: 0, maxSteps: BINGO_DEFAULT_STEPS }));
     }
     const bingoGridEl = document.getElementById("bingoGrid");
     const bingoStatsEl = document.getElementById("bingoStatsText");
@@ -3853,9 +3853,15 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
     const bingoEditCloseBtn = document.getElementById("bingoEditCloseBtn");
     const bingoResetCellBtn = document.getElementById("bingoResetCellBtn");
     let editingBingoIdx = null;
+    let editingBingoMaxSteps = BINGO_DEFAULT_STEPS;
 
+    const getCellMaxSteps = (cell) => {
+      const v = Number(cell && cell.maxSteps);
+      return [1, 4, 7, 12].includes(v) ? v : BINGO_DEFAULT_STEPS;
+    };
     const getCellStep = (cell) => {
-      if (typeof cell.step === "number") return Math.max(0, Math.min(BINGO_MAX_STEPS - 1, cell.step));
+      const maxS = getCellMaxSteps(cell);
+      if (typeof cell.step === "number") return Math.max(0, Math.min(maxS - 1, cell.step));
       return cell.done ? 1 : 0;
     };
     const getCellRounds = (cell) => {
@@ -3863,6 +3869,13 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
       return 0;
     };
     const isCellLit = (cell) => getCellStep(cell) > 0 || getCellRounds(cell) > 0;
+
+    const syncBingoStepsBtns = (steps) => {
+      editingBingoMaxSteps = [1, 4, 7, 12].includes(Number(steps)) ? Number(steps) : BINGO_DEFAULT_STEPS;
+      document.querySelectorAll(".bingo-steps-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.steps) === editingBingoMaxSteps);
+      });
+    };
 
     const closeBingoEditor = () => {
       editingBingoIdx = null;
@@ -3875,12 +3888,16 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
       editingBingoIdx = idx;
       if (bingoEditTitle) bingoEditTitle.textContent = `編輯第 ${idx + 1} 格目標`;
       bingoEditText.value = cell.text || "";
+      syncBingoStepsBtns(getCellMaxSteps(cell));
       bingoEditForm.hidden = false;
       setTimeout(() => bingoEditText.focus(), 40);
     };
 
     if (bingoEditCancelBtn) bingoEditCancelBtn.addEventListener("click", closeBingoEditor);
     if (bingoEditCloseBtn) bingoEditCloseBtn.addEventListener("click", closeBingoEditor);
+    document.querySelectorAll(".bingo-steps-btn").forEach((btn) => {
+      btn.addEventListener("click", () => syncBingoStepsBtns(btn.dataset.steps));
+    });
     if (bingoResetCellBtn) {
       bingoResetCellBtn.addEventListener("click", () => {
         if (editingBingoIdx === null) return;
@@ -3902,6 +3919,8 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
         const cell = state.bingoGrid[editingBingoIdx];
         if (!cell) return;
         cell.text = bingoEditText.value.trim();
+        cell.maxSteps = editingBingoMaxSteps;
+        if (cell.step >= cell.maxSteps) cell.step = 0;
         saveState();
         closeBingoEditor();
         renderFiveYear();
@@ -3931,6 +3950,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
       }
       bingoGridEl.innerHTML = "";
       state.bingoGrid.forEach((cell, i) => {
+        const maxSteps = getCellMaxSteps(cell);
         const step = getCellStep(cell);
         const rounds = getCellRounds(cell);
         const lit = step > 0 || rounds > 0;
@@ -3949,14 +3969,14 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
           const badge = document.createElement("span");
           badge.className = "bingo-round-badge" + (isMax ? " is-max" : "");
           badge.textContent = `${rounds}`;
-          badge.title = `已完成 ${rounds} / ${BINGO_MAX_ROUNDS} 週`;
+          badge.title = `已完成 ${rounds} / ${BINGO_MAX_ROUNDS} 輪`;
           el.appendChild(badge);
         }
 
         const dotsRow = document.createElement("div");
         dotsRow.className = "bingo-dots-row";
         dotsRow.setAttribute("aria-hidden", "true");
-        for (let d = 0; d < BINGO_MAX_STEPS; d++) {
+        for (let d = 0; d < maxSteps; d++) {
           const dot = document.createElement("span");
           dot.className = "bingo-dot" + (d < step ? " is-lit" : "");
           dotsRow.appendChild(dot);
@@ -3985,14 +4005,16 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
         el.addEventListener("click", () => {
           const curStep = getCellStep(cell) + 1;
           const curRounds = getCellRounds(cell);
-          if (curStep >= BINGO_MAX_STEPS) {
+          if (curStep >= maxSteps) {
             const nextRounds = Math.min(BINGO_MAX_ROUNDS, curRounds + 1);
             cell.step = 0;
             cell.rounds = nextRounds;
             cell.done = nextRounds > 0;
             showToast(nextRounds >= BINGO_MAX_ROUNDS
-              ? "滿 52 週！達成年度目標！"
-              : `集滿 7 點！已完成第 ${nextRounds} 週`);
+              ? "滿 52 輪！達成年度目標！"
+              : maxSteps === 1
+                ? `已累計第 ${nextRounds} 次！`
+                : `集滿 ${maxSteps} 點！已完成第 ${nextRounds} 輪`);
           } else {
             cell.step = curStep;
             cell.rounds = curRounds;
