@@ -4687,7 +4687,7 @@ select option {
 }
 
 .bingo-edit-btn {
-  position: relative;
+  position: absolute;
   z-index: 3;
 }
 
