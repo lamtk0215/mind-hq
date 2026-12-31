@@ -726,6 +726,174 @@ export function initVisionBoard() {
       showLocalToast("已新增純文字貼紙");
     });
   }
+
+  // Voice / Keyword Image Search (Wikimedia Commons, zero API key)
+  const imgSearchInput = document.getElementById("vbImgSearchInput");
+  const imgSearchBtn = document.getElementById("vbImgSearchBtn");
+  const voiceBtn = document.getElementById("vbVoiceBtn");
+  const searchResultsEl = document.getElementById("vbSearchResults");
+
+  async function compressRemoteImage(url) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const maxEdge = 520;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (!w || !h) return resolve(url);
+          if (w > maxEdge || h > maxEdge) {
+            if (w >= h) { h = Math.round((h * maxEdge) / w); w = maxEdge; }
+            else { w = Math.round((w * maxEdge) / h); h = maxEdge; }
+          }
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL("image/webp", 0.82));
+        } catch (_e) {
+          resolve(url);
+        }
+      };
+      img.onerror = () => resolve(url);
+      img.src = url;
+    });
+  }
+
+  async function runVisionImageSearch(rawQuery) {
+    const query = String(rawQuery || "").trim();
+    if (!query || !searchResultsEl) return;
+    searchResultsEl.hidden = false;
+    searchResultsEl.innerHTML = `<div class="vb-search-msg">搵圖中：「${query.replace(/[<>&"]/g, "")}」...</div>`;
+    try {
+      const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url|mime|thumburl&iiurlwidth=480&format=json&origin=*`;
+      const res = await fetch(apiUrl);
+      const data = await res.json();
+      const pages = data && data.query && data.query.pages ? Object.values(data.query.pages) : [];
+      const imgs = pages
+        .map((p) => {
+          const info = p.imageinfo && p.imageinfo[0];
+          if (!info) return null;
+          const mime = String(info.mime || "");
+          if (!/^image\/(jpeg|png|webp)$/i.test(mime)) return null;
+          return { title: p.title || query, thumb: info.thumburl || info.url };
+        })
+        .filter(Boolean)
+        .slice(0, 6);
+
+      if (imgs.length === 0) {
+        searchResultsEl.innerHTML = `<div class="vb-search-msg">搵唔到相關圖片，試下換個英文或簡短關鍵字</div>`;
+        return;
+      }
+
+      searchResultsEl.innerHTML = "";
+      imgs.forEach((item) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "vb-search-thumb";
+        btn.title = item.title;
+        const im = document.createElement("img");
+        im.src = item.thumb;
+        im.alt = item.title;
+        im.loading = "lazy";
+        btn.appendChild(im);
+        btn.addEventListener("click", async () => {
+          if (boardState.items.length >= MAX_ITEMS) {
+            showLocalToast("已達 12 張上限，請先刪除舊貼紙");
+            return;
+          }
+          showLocalToast("正在貼上圖片...");
+          const dataUrl = await compressRemoteImage(item.thumb);
+          const newItem = {
+            id: `vb-img-${Date.now()}`,
+            type: "image",
+            dataUrl,
+            placed: true,
+            x: 50,
+            y: 45,
+            z: nextZ(),
+            scale: 1,
+            rot: Math.round((Math.random() * 6 - 3) * 10) / 10,
+            frame: "white",
+            decor: "pin",
+            caption: query
+          };
+          boardState.items.push(newItem);
+          selectedId = newItem.id;
+          const ws = modal.querySelector(".vb-workspace");
+          if (ws) ws.setAttribute("data-active-tab", "board");
+          document.querySelectorAll(".vb-tab-btn").forEach((b) => {
+            const active = b.dataset.vbTab === "board";
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", String(active));
+          });
+          searchResultsEl.hidden = true;
+          persist();
+          render();
+          showLocalToast("已貼上圖片至水松木板");
+        });
+        searchResultsEl.appendChild(btn);
+      });
+    } catch (err) {
+      console.warn("[VisionBoard] image search error:", err);
+      searchResultsEl.innerHTML = `<div class="vb-search-msg">搜尋失敗，請檢查網絡連線</div>`;
+    }
+  }
+
+  if (imgSearchBtn && imgSearchInput) {
+    imgSearchBtn.addEventListener("click", () => runVisionImageSearch(imgSearchInput.value));
+    imgSearchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runVisionImageSearch(imgSearchInput.value);
+      }
+    });
+  }
+
+  if (voiceBtn && imgSearchInput) {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isListening = false;
+
+    voiceBtn.addEventListener("click", () => {
+      if (!SpeechRec) {
+        showLocalToast("此瀏覽器不支援語音輸入，請直接打字搵圖");
+        return;
+      }
+      if (isListening && recognition) {
+        recognition.stop();
+        return;
+      }
+      recognition = new SpeechRec();
+      recognition.lang = "zh-HK";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => {
+        isListening = true;
+        voiceBtn.classList.add("is-listening");
+        showLocalToast("請講出你想搵嘅圖片關鍵字...");
+      };
+      recognition.onresult = (event) => {
+        const transcript = event.results && event.results[0] && event.results[0][0]
+          ? event.results[0][0].transcript
+          : "";
+        if (transcript) {
+          imgSearchInput.value = transcript;
+          runVisionImageSearch(transcript);
+        }
+      };
+      recognition.onerror = () => {
+        showLocalToast("未能辨識語音，請再試一次");
+      };
+      recognition.onend = () => {
+        isListening = false;
+        voiceBtn.classList.remove("is-listening");
+      };
+      recognition.start();
+    });
+  }
   bindTool("vbRotQuickBtn", (it) => { it.rot = ((it.rot || 0) + 6) % 360; });
   bindTool("vbScaleUpBtn", (it) => { it.scale = Math.min(2.0, Math.round(((it.scale || 1) + 0.12) * 100) / 100); });
   bindTool("vbScaleDownBtn", (it) => { it.scale = Math.max(0.55, Math.round(((it.scale || 1) - 0.12) * 100) / 100); });

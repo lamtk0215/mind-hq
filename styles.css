@@ -4570,3 +4570,113 @@ select option {
 #reportDrawer .file-quick-link:hover {
   background: rgba(230, 203, 153, 0.18);
 }
+
+/* Vision Board: Voice / Keyword Image Search */
+.vb-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px 8px;
+}
+
+.vb-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f4f6;
+  font-size: 12px;
+  outline: none;
+  color-scheme: dark;
+}
+
+.vb-search-input::placeholder {
+  color: rgba(243, 244, 246, 0.45);
+}
+
+.vb-search-input:focus {
+  border-color: rgba(212, 175, 110, 0.65);
+}
+
+.vb-voice-btn {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f4f6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.vb-voice-btn:hover {
+  background: rgba(212, 175, 110, 0.18);
+  border-color: rgba(212, 175, 110, 0.5);
+}
+
+.vb-voice-btn.is-listening {
+  background: rgba(200, 90, 74, 0.28);
+  border-color: #e07a6b;
+  color: #ffd5ce;
+  animation: vbVoicePulse 1.1s ease-in-out infinite;
+}
+
+@keyframes vbVoicePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(200, 90, 74, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(200, 90, 74, 0); }
+}
+
+.vb-search-results {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 6px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.26);
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.vb-search-results[hidden] {
+  display: none;
+}
+
+.vb-search-thumb {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.vb-search-thumb:hover {
+  transform: scale(1.04);
+  border-color: rgba(212, 175, 110, 0.75);
+}
+
+.vb-search-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.vb-search-msg {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 11px;
+  color: rgba(243, 244, 246, 0.65);
+  padding: 8px 4px;
+}
