@@ -4680,3 +4680,84 @@ select option {
   color: rgba(243, 244, 246, 0.65);
   padding: 8px 4px;
 }
+
+/* Bingo in-app editor & frequency tags (once / daily / weekly / monthly) */
+.bingo-circle-mark {
+  pointer-events: none;
+}
+
+.bingo-edit-btn {
+  position: relative;
+  z-index: 3;
+}
+
+.bingo-freq-badge {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font-size: 9px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: rgba(212, 175, 110, 0.22);
+  color: #f3d59c;
+  pointer-events: none;
+}
+
+.bingo-count-badge {
+  position: absolute;
+  bottom: 3px;
+  left: 4px;
+  font-size: 9px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.65);
+  pointer-events: none;
+}
+
+.bingo-edit-sheet {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 175, 110, 0.35);
+  background: rgba(20, 22, 28, 0.92);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bingo-edit-sheet[hidden] {
+  display: none;
+}
+
+.bingo-edit-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f3d59c;
+}
+
+.bingo-freq-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bingo-freq-btn {
+  flex: 1;
+  min-width: 58px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.bingo-freq-btn.active {
+  background: rgba(212, 175, 110, 0.25);
+  border-color: rgba(212, 175, 110, 0.8);
+  color: #f9e3b8;
+}

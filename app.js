@@ -3838,45 +3838,136 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
     const fyForm = document.getElementById("fyAddForm");
     const fyOpenBoard = document.getElementById("fyOpenCorkboardBtn");
 
-    // 5×5 Bingo Grid (25 editable cells persisted in localStorage)
+    // 5×5 Bingo Grid (25 editable cells with once/daily/weekly/monthly auto-reset)
     if (!Array.isArray(state.bingoGrid) || state.bingoGrid.length !== 25) {
-      state.bingoGrid = Array.from({ length: 25 }, () => ({ text: "", done: false }));
+      state.bingoGrid = Array.from({ length: 25 }, () => ({ text: "", done: false, freq: "once", lastPeriod: "", count: 0 }));
     }
-    let bingoMode = "check"; // 'check' | 'edit'
     const bingoGridEl = document.getElementById("bingoGrid");
     const bingoStatsEl = document.getElementById("bingoStatsText");
+    const bingoEditForm = document.getElementById("bingoEditForm");
+    const bingoEditTitle = document.getElementById("bingoEditTitle");
+    const bingoEditText = document.getElementById("bingoEditText");
+    const bingoEditCancelBtn = document.getElementById("bingoEditCancelBtn");
+    const bingoEditCloseBtn = document.getElementById("bingoEditCloseBtn");
+    let editingBingoIdx = null;
+    let editingBingoFreq = "once";
+
+    const getPeriodKey = (freq) => {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      if (freq === "daily") return `${y}-${m}-${d}`;
+      if (freq === "monthly") return `${y}-${m}`;
+      if (freq === "weekly") {
+        const tmp = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+        const dayNum = tmp.getUTCDay() || 7;
+        tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+        const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+        const weekNo = Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+        return `${tmp.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+      }
+      return "";
+    };
+
+    const isCellDoneNow = (cell) => {
+      const freq = cell.freq || "once";
+      if (freq === "once") return Boolean(cell.done);
+      return cell.lastPeriod === getPeriodKey(freq);
+    };
+
+    const FREQ_SHORT = { daily: "日", weekly: "週", monthly: "月" };
+
+    const syncBingoFreqBtns = (freq) => {
+      editingBingoFreq = freq || "once";
+      document.querySelectorAll(".bingo-freq-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.freq === editingBingoFreq);
+      });
+    };
+
+    const closeBingoEditor = () => {
+      editingBingoIdx = null;
+      if (bingoEditForm) bingoEditForm.hidden = true;
+    };
+
+    const openBingoEditor = (idx) => {
+      const cell = state.bingoGrid[idx];
+      if (!cell || !bingoEditForm || !bingoEditText) return;
+      editingBingoIdx = idx;
+      if (bingoEditTitle) bingoEditTitle.textContent = `編輯第 ${idx + 1} 格目標`;
+      bingoEditText.value = cell.text || "";
+      syncBingoFreqBtns(cell.freq || "once");
+      bingoEditForm.hidden = false;
+      setTimeout(() => bingoEditText.focus(), 40);
+    };
+
+    if (bingoEditCancelBtn) bingoEditCancelBtn.addEventListener("click", closeBingoEditor);
+    if (bingoEditCloseBtn) bingoEditCloseBtn.addEventListener("click", closeBingoEditor);
+    document.querySelectorAll(".bingo-freq-btn").forEach((btn) => {
+      btn.addEventListener("click", () => syncBingoFreqBtns(btn.dataset.freq));
+    });
+    if (bingoEditForm) {
+      bingoEditForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (editingBingoIdx === null) return;
+        const cell = state.bingoGrid[editingBingoIdx];
+        if (!cell) return;
+        cell.text = bingoEditText.value.trim();
+        cell.freq = editingBingoFreq || "once";
+        saveState();
+        closeBingoEditor();
+        renderFiveYear();
+      });
+    }
 
     const countBingoLines = (cells) => {
       let lines = 0;
       for (let r = 0; r < 5; r++) {
-        if ([0, 1, 2, 3, 4].every((c) => cells[r * 5 + c].done)) lines++;
+        if ([0, 1, 2, 3, 4].every((c) => isCellDoneNow(cells[r * 5 + c]))) lines++;
       }
       for (let c = 0; c < 5; c++) {
-        if ([0, 1, 2, 3, 4].every((r) => cells[r * 5 + c].done)) lines++;
+        if ([0, 1, 2, 3, 4].every((r) => isCellDoneNow(cells[r * 5 + c]))) lines++;
       }
-      if ([0, 6, 12, 18, 24].every((i) => cells[i].done)) lines++;
-      if ([4, 8, 12, 16, 20].every((i) => cells[i].done)) lines++;
+      if ([0, 6, 12, 18, 24].every((i) => isCellDoneNow(cells[i]))) lines++;
+      if ([4, 8, 12, 16, 20].every((i) => isCellDoneNow(cells[i]))) lines++;
       return lines;
     };
 
     const renderFiveYear = () => {
       if (!bingoGridEl) return;
-      const doneCount = state.bingoGrid.filter((g) => g.done).length;
+      const doneCount = state.bingoGrid.filter((g) => isCellDoneNow(g)).length;
       const lineCount = countBingoLines(state.bingoGrid);
       if (bingoStatsEl) {
         bingoStatsEl.textContent = `已完成 ${doneCount} / 25 格 · Bingo ${lineCount} 條`;
       }
       bingoGridEl.innerHTML = "";
       state.bingoGrid.forEach((cell, i) => {
+        const doneNow = isCellDoneNow(cell);
+        const freq = cell.freq || "once";
         const el = document.createElement("div");
-        el.className = "bingo-cell" + (cell.done ? " is-done" : "");
+        el.className = "bingo-cell" + (doneNow ? " is-done" : "");
+
+        if (FREQ_SHORT[freq]) {
+          const badge = document.createElement("span");
+          badge.className = "bingo-freq-badge";
+          badge.textContent = FREQ_SHORT[freq];
+          el.appendChild(badge);
+        }
+
         const label = document.createElement("span");
         label.className = "bingo-cell-text";
         label.textContent = cell.text || `${i + 1}`;
         if (!cell.text) label.classList.add("is-empty");
         el.appendChild(label);
 
-        if (cell.done) {
+        if (freq !== "once" && cell.count > 0) {
+          const cnt = document.createElement("span");
+          cnt.className = "bingo-count-badge";
+          cnt.textContent = `${cell.count}次`;
+          el.appendChild(cnt);
+        }
+
+        if (doneNow) {
           const ring = document.createElement("span");
           ring.className = "bingo-circle-mark";
           ring.setAttribute("aria-hidden", "true");
@@ -3886,22 +3977,28 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
         const editBtn = document.createElement("button");
         editBtn.type = "button";
         editBtn.className = "bingo-edit-btn";
-        editBtn.title = "編輯文字";
+        editBtn.title = "編輯文字與週期";
         editBtn.setAttribute("aria-label", `編輯第 ${i + 1} 格`);
         editBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
         editBtn.addEventListener("click", (e) => {
           e.stopPropagation();
-          const next = window.prompt(`編輯第 ${i + 1} 格目標（留空代表清除）：`, cell.text || "");
-          if (next !== null) {
-            cell.text = next.trim();
-            saveState();
-            renderFiveYear();
-          }
+          openBingoEditor(i);
         });
         el.appendChild(editBtn);
 
         el.addEventListener("click", () => {
-          cell.done = !cell.done;
+          if (freq === "once") {
+            cell.done = !cell.done;
+          } else {
+            const periodKey = getPeriodKey(freq);
+            if (cell.lastPeriod === periodKey) {
+              cell.lastPeriod = "";
+              cell.count = Math.max(0, (cell.count || 0) - 1);
+            } else {
+              cell.lastPeriod = periodKey;
+              cell.count = (cell.count || 0) + 1;
+            }
+          }
           saveState();
           renderFiveYear();
         });
