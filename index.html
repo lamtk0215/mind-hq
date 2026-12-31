@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261231c" />
+  <link rel="stylesheet" href="styles.css?v=20261231d" />
   <script type="importmap">
     {
       "imports": {
@@ -699,13 +699,8 @@
             </button>
           </div>
           <input type="text" id="bingoEditText" class="popover-input" placeholder="輸入目標內容（留空清除）" />
-          <div class="bingo-freq-row" role="group" aria-label="目標週期">
-            <button type="button" class="bingo-freq-btn active" data-freq="once">一次性</button>
-            <button type="button" class="bingo-freq-btn" data-freq="daily">每日</button>
-            <button type="button" class="bingo-freq-btn" data-freq="weekly">每週</button>
-            <button type="button" class="bingo-freq-btn" data-freq="monthly">每月</button>
-          </div>
           <div class="modal-actions" style="margin-top:8px;">
+            <button type="button" class="ghost-btn" id="bingoResetCellBtn" style="margin-right:auto;color:#e07a6b;border-color:rgba(200,90,74,0.45);">歸零進度</button>
             <button type="button" class="ghost-btn" id="bingoEditCloseBtn">取消</button>
             <button type="submit" class="primary-btn">儲存</button>
           </div>
@@ -743,7 +738,7 @@
   <!-- Minimal Toast Notification -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=20261231c"></script>
+  <script type="module" src="app.js?v=20261231d"></script>
   <script type="module">
     import { createVilla3D } from "./villa3d.js?v=20261226zl";
 

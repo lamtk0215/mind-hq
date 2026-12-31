@@ -4761,3 +4761,54 @@ select option {
   border-color: rgba(212, 175, 110, 0.8);
   color: #f9e3b8;
 }
+
+/* Bingo Option C: Minimal gold ring + 7 mini progress dots + red dot 52-week counter */
+.bingo-dots-row {
+  position: absolute;
+  bottom: 5px;
+  left: 6px;
+  display: flex;
+  gap: 2.5px;
+  pointer-events: none;
+}
+
+.bingo-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.bingo-dot.is-lit {
+  background: #e6c687;
+  box-shadow: 0 0 4px rgba(230, 198, 135, 0.6);
+}
+
+.bingo-round-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #c85a4a;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(200, 90, 74, 0.45);
+  pointer-events: none;
+}
+
+.bingo-round-badge.is-max {
+  background: #d4af6e;
+  color: #1c1917;
+  box-shadow: 0 2px 8px rgba(212, 175, 110, 0.6);
+}
+
+.bingo-cell.is-max {
+  border-color: rgba(212, 175, 110, 0.85);
+}

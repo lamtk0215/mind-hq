@@ -3838,9 +3838,11 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
     const fyForm = document.getElementById("fyAddForm");
     const fyOpenBoard = document.getElementById("fyOpenCorkboardBtn");
 
-    // 5×5 Bingo Grid (25 editable cells with once/daily/weekly/monthly auto-reset)
+    // 5×5 Bingo Grid — Option C: minimal gold ring + 7 mini progress dots + red dot 52-week counter
+    const BINGO_MAX_STEPS = 7;
+    const BINGO_MAX_ROUNDS = 52;
     if (!Array.isArray(state.bingoGrid) || state.bingoGrid.length !== 25) {
-      state.bingoGrid = Array.from({ length: 25 }, () => ({ text: "", done: false, freq: "once", lastPeriod: "", count: 0 }));
+      state.bingoGrid = Array.from({ length: 25 }, () => ({ text: "", step: 0, rounds: 0 }));
     }
     const bingoGridEl = document.getElementById("bingoGrid");
     const bingoStatsEl = document.getElementById("bingoStatsText");
@@ -3849,41 +3851,18 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
     const bingoEditText = document.getElementById("bingoEditText");
     const bingoEditCancelBtn = document.getElementById("bingoEditCancelBtn");
     const bingoEditCloseBtn = document.getElementById("bingoEditCloseBtn");
+    const bingoResetCellBtn = document.getElementById("bingoResetCellBtn");
     let editingBingoIdx = null;
-    let editingBingoFreq = "once";
 
-    const getPeriodKey = (freq) => {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, "0");
-      const d = String(now.getDate()).padStart(2, "0");
-      if (freq === "daily") return `${y}-${m}-${d}`;
-      if (freq === "monthly") return `${y}-${m}`;
-      if (freq === "weekly") {
-        const tmp = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-        const dayNum = tmp.getUTCDay() || 7;
-        tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
-        const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
-        const weekNo = Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
-        return `${tmp.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
-      }
-      return "";
+    const getCellStep = (cell) => {
+      if (typeof cell.step === "number") return Math.max(0, Math.min(BINGO_MAX_STEPS - 1, cell.step));
+      return cell.done ? 1 : 0;
     };
-
-    const isCellDoneNow = (cell) => {
-      const freq = cell.freq || "once";
-      if (freq === "once") return Boolean(cell.done);
-      return cell.lastPeriod === getPeriodKey(freq);
+    const getCellRounds = (cell) => {
+      if (typeof cell.rounds === "number") return Math.max(0, Math.min(BINGO_MAX_ROUNDS, cell.rounds));
+      return 0;
     };
-
-    const FREQ_SHORT = { daily: "日", weekly: "週", monthly: "月" };
-
-    const syncBingoFreqBtns = (freq) => {
-      editingBingoFreq = freq || "once";
-      document.querySelectorAll(".bingo-freq-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.freq === editingBingoFreq);
-      });
-    };
+    const isCellLit = (cell) => getCellStep(cell) > 0 || getCellRounds(cell) > 0;
 
     const closeBingoEditor = () => {
       editingBingoIdx = null;
@@ -3896,16 +3875,26 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
       editingBingoIdx = idx;
       if (bingoEditTitle) bingoEditTitle.textContent = `編輯第 ${idx + 1} 格目標`;
       bingoEditText.value = cell.text || "";
-      syncBingoFreqBtns(cell.freq || "once");
       bingoEditForm.hidden = false;
       setTimeout(() => bingoEditText.focus(), 40);
     };
 
     if (bingoEditCancelBtn) bingoEditCancelBtn.addEventListener("click", closeBingoEditor);
     if (bingoEditCloseBtn) bingoEditCloseBtn.addEventListener("click", closeBingoEditor);
-    document.querySelectorAll(".bingo-freq-btn").forEach((btn) => {
-      btn.addEventListener("click", () => syncBingoFreqBtns(btn.dataset.freq));
-    });
+    if (bingoResetCellBtn) {
+      bingoResetCellBtn.addEventListener("click", () => {
+        if (editingBingoIdx === null) return;
+        const cell = state.bingoGrid[editingBingoIdx];
+        if (!cell) return;
+        cell.step = 0;
+        cell.rounds = 0;
+        cell.done = false;
+        saveState();
+        closeBingoEditor();
+        renderFiveYear();
+        showToast("已歸零此格進度");
+      });
+    }
     if (bingoEditForm) {
       bingoEditForm.addEventListener("submit", (e) => {
         e.preventDefault();
@@ -3913,7 +3902,6 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
         const cell = state.bingoGrid[editingBingoIdx];
         if (!cell) return;
         cell.text = bingoEditText.value.trim();
-        cell.freq = editingBingoFreq || "once";
         saveState();
         closeBingoEditor();
         renderFiveYear();
@@ -3923,36 +3911,33 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
     const countBingoLines = (cells) => {
       let lines = 0;
       for (let r = 0; r < 5; r++) {
-        if ([0, 1, 2, 3, 4].every((c) => isCellDoneNow(cells[r * 5 + c]))) lines++;
+        if ([0, 1, 2, 3, 4].every((c) => isCellLit(cells[r * 5 + c]))) lines++;
       }
       for (let c = 0; c < 5; c++) {
-        if ([0, 1, 2, 3, 4].every((r) => isCellDoneNow(cells[r * 5 + c]))) lines++;
+        if ([0, 1, 2, 3, 4].every((r) => isCellLit(cells[r * 5 + c]))) lines++;
       }
-      if ([0, 6, 12, 18, 24].every((i) => isCellDoneNow(cells[i]))) lines++;
-      if ([4, 8, 12, 16, 20].every((i) => isCellDoneNow(cells[i]))) lines++;
+      if ([0, 6, 12, 18, 24].every((i) => isCellLit(cells[i]))) lines++;
+      if ([4, 8, 12, 16, 20].every((i) => isCellLit(cells[i]))) lines++;
       return lines;
     };
 
     const renderFiveYear = () => {
       if (!bingoGridEl) return;
-      const doneCount = state.bingoGrid.filter((g) => isCellDoneNow(g)).length;
+      const doneCount = state.bingoGrid.filter((g) => isCellLit(g)).length;
+      const totalRounds = state.bingoGrid.reduce((sum, g) => sum + getCellRounds(g), 0);
       const lineCount = countBingoLines(state.bingoGrid);
       if (bingoStatsEl) {
-        bingoStatsEl.textContent = `已完成 ${doneCount} / 25 格 · Bingo ${lineCount} 條`;
+        bingoStatsEl.textContent = `${doneCount} / 25 格 · 累計 ${totalRounds} 週 · Bingo ${lineCount} 條`;
       }
       bingoGridEl.innerHTML = "";
       state.bingoGrid.forEach((cell, i) => {
-        const doneNow = isCellDoneNow(cell);
-        const freq = cell.freq || "once";
-        const el = document.createElement("div");
-        el.className = "bingo-cell" + (doneNow ? " is-done" : "");
+        const step = getCellStep(cell);
+        const rounds = getCellRounds(cell);
+        const lit = step > 0 || rounds > 0;
+        const isMax = rounds >= BINGO_MAX_ROUNDS;
 
-        if (FREQ_SHORT[freq]) {
-          const badge = document.createElement("span");
-          badge.className = "bingo-freq-badge";
-          badge.textContent = FREQ_SHORT[freq];
-          el.appendChild(badge);
-        }
+        const el = document.createElement("div");
+        el.className = "bingo-cell" + (lit ? " is-done" : "") + (isMax ? " is-max" : "");
 
         const label = document.createElement("span");
         label.className = "bingo-cell-text";
@@ -3960,14 +3945,25 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
         if (!cell.text) label.classList.add("is-empty");
         el.appendChild(label);
 
-        if (freq !== "once" && cell.count > 0) {
-          const cnt = document.createElement("span");
-          cnt.className = "bingo-count-badge";
-          cnt.textContent = `${cell.count}次`;
-          el.appendChild(cnt);
+        if (rounds > 0) {
+          const badge = document.createElement("span");
+          badge.className = "bingo-round-badge" + (isMax ? " is-max" : "");
+          badge.textContent = `${rounds}`;
+          badge.title = `已完成 ${rounds} / ${BINGO_MAX_ROUNDS} 週`;
+          el.appendChild(badge);
         }
 
-        if (doneNow) {
+        const dotsRow = document.createElement("div");
+        dotsRow.className = "bingo-dots-row";
+        dotsRow.setAttribute("aria-hidden", "true");
+        for (let d = 0; d < BINGO_MAX_STEPS; d++) {
+          const dot = document.createElement("span");
+          dot.className = "bingo-dot" + (d < step ? " is-lit" : "");
+          dotsRow.appendChild(dot);
+        }
+        el.appendChild(dotsRow);
+
+        if (lit) {
           const ring = document.createElement("span");
           ring.className = "bingo-circle-mark";
           ring.setAttribute("aria-hidden", "true");
@@ -3977,7 +3973,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
         const editBtn = document.createElement("button");
         editBtn.type = "button";
         editBtn.className = "bingo-edit-btn";
-        editBtn.title = "編輯文字與週期";
+        editBtn.title = "編輯目標";
         editBtn.setAttribute("aria-label", `編輯第 ${i + 1} 格`);
         editBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
         editBtn.addEventListener("click", (e) => {
@@ -3987,17 +3983,20 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
         el.appendChild(editBtn);
 
         el.addEventListener("click", () => {
-          if (freq === "once") {
-            cell.done = !cell.done;
+          const curStep = getCellStep(cell) + 1;
+          const curRounds = getCellRounds(cell);
+          if (curStep >= BINGO_MAX_STEPS) {
+            const nextRounds = Math.min(BINGO_MAX_ROUNDS, curRounds + 1);
+            cell.step = 0;
+            cell.rounds = nextRounds;
+            cell.done = nextRounds > 0;
+            showToast(nextRounds >= BINGO_MAX_ROUNDS
+              ? "滿 52 週！達成年度目標！"
+              : `集滿 7 點！已完成第 ${nextRounds} 週`);
           } else {
-            const periodKey = getPeriodKey(freq);
-            if (cell.lastPeriod === periodKey) {
-              cell.lastPeriod = "";
-              cell.count = Math.max(0, (cell.count || 0) - 1);
-            } else {
-              cell.lastPeriod = periodKey;
-              cell.count = (cell.count || 0) + 1;
-            }
+            cell.step = curStep;
+            cell.rounds = curRounds;
+            cell.done = curStep > 0 || curRounds > 0;
           }
           saveState();
           renderFiveYear();
