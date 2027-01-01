@@ -3869,6 +3869,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
       return 0;
     };
     const isCellLit = (cell) => getCellStep(cell) > 0 || getCellRounds(cell) > 0;
+    const isCellCircledToday = (cell) => cell && cell.lastTapDate === todayDateStr();
 
     const syncBingoStepsBtns = (steps) => {
       editingBingoMaxSteps = [1, 4, 7, 12].includes(Number(steps)) ? Number(steps) : BINGO_DEFAULT_STEPS;
@@ -3905,6 +3906,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
         if (!cell) return;
         cell.step = 0;
         cell.rounds = 0;
+        cell.lastTapDate = "";
         cell.done = false;
         saveState();
         closeBingoEditor();
@@ -3953,11 +3955,11 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
         const maxSteps = getCellMaxSteps(cell);
         const step = getCellStep(cell);
         const rounds = getCellRounds(cell);
-        const lit = step > 0 || rounds > 0;
         const isMax = rounds >= BINGO_MAX_ROUNDS;
+        const showRing = isCellCircledToday(cell) || isMax;
 
         const el = document.createElement("div");
-        el.className = "bingo-cell" + (lit ? " is-done" : "") + (isMax ? " is-max" : "");
+        el.className = "bingo-cell" + (showRing ? " is-done" : "") + (isMax ? " is-max" : "");
 
         const label = document.createElement("span");
         label.className = "bingo-cell-text";
@@ -3983,7 +3985,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
         }
         el.appendChild(dotsRow);
 
-        if (lit) {
+        if (showRing) {
           const ring = document.createElement("span");
           ring.className = "bingo-circle-mark";
           ring.setAttribute("aria-hidden", "true");
@@ -4005,6 +4007,7 @@ import { initVisionBoard } from "./services/visionboard.js?v=20261231a";
         el.addEventListener("click", () => {
           const curStep = getCellStep(cell) + 1;
           const curRounds = getCellRounds(cell);
+          cell.lastTapDate = todayDateStr();
           if (curStep >= maxSteps) {
             const nextRounds = Math.min(BINGO_MAX_ROUNDS, curRounds + 1);
             cell.step = 0;
